@@ -1,0 +1,51 @@
+[
+  {
+    "id": "d3",
+    "name": "Tòa D3 - D3-5 (ĐHBK Hà Nội)",
+    "shortName": "D3",
+    "lat": 21.0044,
+    "lng": 105.8442
+  },
+  {
+    "id": "d5",
+    "name": "Tòa D5 (ĐHBK Hà Nội)",
+    "shortName": "D5",
+    "lat": 21.0049,
+    "lng": 105.8445
+  },
+  {
+    "id": "d9",
+    "name": "Tòa D9 (ĐHBK Hà Nội)",
+    "shortName": "D9",
+    "lat": 21.0056,
+    "lng": 105.8453
+  },
+  {
+    "id": "c7",
+    "name": "Tòa C7 (ĐHBK Hà Nội)",
+    "shortName": "C7",
+    "lat": 21.0052,
+    "lng": 105.8427
+  },
+  {
+    "id": "c1",
+    "name": "Tòa C1 - C2 (ĐHBK Hà Nội)",
+    "shortName": "C1",
+    "lat": 21.0063,
+    "lng": 105.8431
+  },
+  {
+    "id": "tc",
+    "name": "Tòa TC - Tạ Quang Bửu",
+    "shortName": "TC",
+    "lat": 21.0041,
+    "lng": 105.8467
+  },
+  {
+    "id": "b1",
+    "name": "Tòa B1 - Trường CNTT&TT",
+    "shortName": "B1",
+    "lat": 21.0048,
+    "lng": 105.8465
+  }
+]
