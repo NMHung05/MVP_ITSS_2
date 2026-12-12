@@ -96,8 +96,19 @@ export function recommendRestaurants(
     let totalMin: number | null = null;
     let remainingBufferMin: number | null = null;
     let timeStatus: TimeStatus = 'unknown';
+    // Đi bộ khứ hồi luôn tính được từ tọa độ, kể cả khi chưa có số liệu chờ món / ăn
+    const walkRoundTripMin = Math.round(walkMinExact * 2);
 
-    if (waitMin != null && eatMin != null) {
+    if (waitMin == null || eatMin == null) {
+      // Chưa đủ dữ liệu để khẳng định kịp giờ, nhưng nếu riêng đi bộ khứ hồi đã vượt
+      // thời gian còn lại thì chắc chắn trễ học: loại quán.
+      if (
+        filters.minutesUntilClass != null &&
+        walkMinExact * 2 > filters.minutesUntilClass - CLASS_BUFFER_MIN
+      ) {
+        continue;
+      }
+    } else {
       totalMin = Math.round(walkMinExact * 2 + waitMin + eatMin);
       if (filters.minutesUntilClass != null) {
         if (totalMin > filters.minutesUntilClass - CLASS_BUFFER_MIN) {
@@ -138,7 +149,7 @@ export function recommendRestaurants(
     } else if (totalMin != null) {
       reasons.push(`Đi + ăn ≈ ${totalMin} phút`);
     } else {
-      reasons.push('Thời gian: Chưa xác định');
+      reasons.push(`Đi bộ khứ hồi ~${walkRoundTripMin} phút; chờ món & ăn: chưa xác định`);
     }
 
     if (!priceKnown) {
@@ -167,6 +178,7 @@ export function recommendRestaurants(
       restaurant,
       distanceM,
       walkMin,
+      walkRoundTripMin,
       waitMin,
       eatMin,
       totalMin,

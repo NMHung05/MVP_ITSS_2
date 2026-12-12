@@ -61,6 +61,8 @@ export interface RecommendedRestaurant {
   restaurant: Restaurant;
   distanceM: number;
   walkMin: number;
+  /** Đi bộ đi + về (phút); luôn có, kể cả khi thiếu dữ liệu chờ món / ăn. */
+  walkRoundTripMin: number;
   waitMin: number | null;
   eatMin: number | null;
   totalMin: number | null;

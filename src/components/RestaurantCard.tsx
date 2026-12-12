@@ -20,7 +20,8 @@ export function RestaurantCard({
   onAddToGroup,
   addedToGroup,
 }: Props) {
-  const { restaurant, distanceM, totalMin, timeStatus, crowd, reasons } = item;
+  const { restaurant, distanceM, totalMin, walkRoundTripMin, timeStatus, crowd, reasons } =
+    item;
 
   const timeBadgeBg =
     timeStatus === 'ok'
@@ -35,8 +36,9 @@ export function RestaurantCard({
         ? Palette.tightText
         : Palette.neutralText;
 
+  // Thiếu số liệu chờ món / ăn: vẫn cho biết phần chắc chắn là thời gian đi bộ khứ hồi
   const timeLabel =
-    totalMin != null ? `Đi + ăn ~${totalMin}p` : 'Thời gian: Chưa xác định';
+    totalMin != null ? `Đi + ăn ~${totalMin}p` : `Đi bộ khứ hồi ~${walkRoundTripMin}p`;
 
   return (
     <Pressable style={styles.card} onPress={onPress}>

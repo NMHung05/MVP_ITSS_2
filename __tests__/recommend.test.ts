@@ -80,8 +80,41 @@ describe('recommendRestaurants', () => {
     expect(result).toHaveLength(1);
     expect(result[0].timeStatus).toBe('unknown');
     expect(result[0].totalMin).toBeNull();
-    expect(result[0].reasons).toContain('Thời gian: Chưa xác định');
+    expect(result[0].walkRoundTripMin).toBeGreaterThan(0);
+    expect(result[0].reasons).toContain(
+      `Đi bộ khứ hồi ~${result[0].walkRoundTripMin} phút; chờ món & ăn: chưa xác định`,
+    );
     expect(result[0].reasons).toContain('Chưa xác minh');
+  });
+
+  it('drops unknown-time restaurants whose round-trip walk alone exceeds the time left', () => {
+    // ~900m north of D3: walk ≈ 900 × 1.3 / 80 ≈ 14.6 min each way, ≈ 29 min round trip
+    const far = makeRestaurant({
+      id: 'far',
+      lat: 21.0125,
+      lng: 105.8442,
+      avg_serve_min: null,
+      avg_eat_min: null,
+    });
+    const near = makeRestaurant({ id: 'near', avg_serve_min: null, avg_eat_min: null });
+    const filters = {
+      origin: D3_ORIGIN,
+      maxDistanceM: null,
+      maxPrice: null,
+      minRating: null,
+      currentTimeSlot: '11:30-12:00',
+    };
+
+    // 30 phút còn lại, trừ 5 phút dự phòng = 25 < 29: chắc chắn trễ
+    expect(
+      recommendRestaurants([far, near], [], { ...filters, minutesUntilClass: 30 }).map(
+        (x) => x.restaurant.id,
+      ),
+    ).toEqual(['near']);
+    // 60 phút còn lại: chưa thể khẳng định trễ, giữ lại với trạng thái unknown
+    const relaxed = recommendRestaurants([far], [], { ...filters, minutesUntilClass: 60 });
+    expect(relaxed).toHaveLength(1);
+    expect(relaxed[0].timeStatus).toBe('unknown');
   });
 
   it('uses reliable crowd_info wait time over avg_serve_min', () => {
