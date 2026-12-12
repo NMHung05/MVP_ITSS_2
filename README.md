@@ -1,90 +1,151 @@
-# ITSSN Team A – MVP (React Native + Expo + Supabase)
+# Bách Khoa Ăn Gì? – MVP Team A (ITSSN)
 
-Xem kế hoạch phát triển tại [PLAN.md](PLAN.md).
+App điện thoại giúp sinh viên ĐH Bách khoa Hà Nội chọn quán ăn trưa nhanh, một mình hoặc theo nhóm, mà không lo trễ giờ học.
 
-## Thiết lập cho thành viên team
+- **Công nghệ:** React Native + Expo SDK 58 (Expo Router, TypeScript). Backend là Supabase (Postgres, đăng nhập ẩn danh, Realtime).
+- **Kế hoạch chi tiết:** [PLAN.md](PLAN.md)
+- **Định dạng dữ liệu quán:** [src/data/README.md](src/data/README.md)
 
-Cả team dùng chung **một** Supabase project. Không cần tạo project riêng.
+---
 
-1. Clone repo và cài thư viện:
+## 1. Thiết lập (mỗi thành viên làm một lần)
+
+### Yêu cầu
+- **Node.js LTS (20 trở lên) và Git.**
+- **Điện thoại cài Expo Go bản mới nhất** (App Store hoặc Google Play).
+- **Tài khoản Expo miễn phí:** đăng ký tại https://expo.dev/signup.
+
+### Các bước
+1. **Clone repo và cài thư viện:**
    ```powershell
    git clone https://github.com/NMHung05/MVP_ITSS_2.git
    cd MVP_ITSS_2
    npm install
    ```
-2. Tạo file `.env` từ mẫu:
+2. **Tạo file `.env`:**
    ```powershell
    Copy-Item .env.example .env
    ```
-   Điền `EXPO_PUBLIC_SUPABASE_URL` và `EXPO_PUBLIC_SUPABASE_ANON_KEY` (publishable key). Hai giá trị này xin Hùng qua Slack của team.
-   - File `.env` không được commit (đã nằm trong `.gitignore`).
-   - Secret key (`sb_secret_...`) chỉ dùng khi seed dữ liệu: không đưa vào app, không gửi lên git.
-3. Đăng nhập Expo, cả trên máy tính và trong app Expo Go, bằng cùng một tài khoản:
+   - Mở `.env` và điền `EXPO_PUBLIC_SUPABASE_URL` cùng `EXPO_PUBLIC_SUPABASE_ANON_KEY` (publishable key `sb_publishable_...`). **Xin Hùng hai giá trị này qua Slack của team.**
+   - Cả team dùng chung một Supabase project, đã có sẵn bảng và dữ liệu. **Không cần tạo project riêng, không cần chạy SQL.**
+   - File `.env` đã nằm trong `.gitignore`, tuyệt đối không commit.
+3. **Đăng nhập Expo trên máy tính:**
    ```powershell
    npx expo login
    ```
-4. Chạy app: `npx expo start -c`, rồi quét QR bằng Expo Go. Nếu điện thoại không cùng wifi với máy tính, thêm `--tunnel`.
+   Trong app Expo Go trên điện thoại, đăng nhập **đúng tài khoản đó** (Settings → Sign in). Thiếu bước này, iOS sẽ báo *"You need to be signed in to Expo Go and Expo CLI"*.
+4. **Chạy app:**
+   ```powershell
+   npx expo start -c
+   ```
+   Quét mã QR bằng Expo Go (Android) hoặc Camera (iOS).
 
-### Database (chỉ người quản lý Supabase project làm)
-- Chạy lần lượt các file trong `supabase/migrations/` (`0001` → `0004`) trong SQL Editor.
-- Bật **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
-- Seed dữ liệu quán: `npx tsx --env-file=.env supabase/seed.ts`. Lệnh này cần `SUPABASE_SERVICE_ROLE_KEY` trong `.env`.
+### Kiểm tra đã setup đúng
+- **Tab "Tìm quán":** thấy danh sách khoảng 20 quán quanh ĐHBK. Nếu danh sách trống, xem mục 6.
+- **Tab "Nhóm":** tạo được nhóm và có mã phòng. Thành viên khác nhập mã đó là vào được.
 
 ---
 
-# Welcome to your Expo app 👋
+## 2. Lệnh thường dùng
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+| Lệnh | Tác dụng |
+|---|---|
+| `npx expo start -c` | Chạy dev server, xóa cache (dùng sau khi sửa `.env`) |
+| `npx expo start --tunnel` | Khi điện thoại không cùng wifi với máy tính |
+| `npm test` | Chạy unit test (Jest) |
+| `npx expo lint` | Kiểm tra lint |
+| `npx tsc --noEmit` | Kiểm tra kiểu TypeScript |
+| `npx expo install <gói>` | Cài thư viện (**luôn dùng lệnh này** thay cho `npm install <gói>` để đúng phiên bản SDK) |
 
-## Get started
+Theo [AGENTS.md](AGENTS.md), hãy chạy lint và typecheck trước khi push.
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## 3. Quy trình Git
 
-2. Start the app
+- Mỗi người làm trên nhánh riêng `dev-<tên>`, ví dụ `dev-hung`, `dev-duc`, `dev-hieu`.
+- Bắt đầu việc mới thì lấy code mới nhất về:
+  ```powershell
+  git switch main
+  git pull
+  git switch -c dev-<tên>
+  ```
+  Nếu nhánh của bạn đã có sẵn: `git switch dev-<tên>` rồi `git merge main`.
+- Xong việc: commit, push nhánh của mình, rồi tạo Pull Request vào `main` để team xem.
+- Không commit `.env`, secret key hay file build.
 
-   ```bash
-   npx expo start
-   ```
+---
 
-In the output, you'll find options to open the app in a
+## 4. Cấu trúc thư mục
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/
+├─ app/                      # Màn hình (Expo Router)
+│  ├─ (tabs)/index.tsx       # Tab "Tìm quán": gợi ý + bộ lọc
+│  ├─ (tabs)/groups.tsx      # Tab "Nhóm": tạo nhóm / nhập mã phòng
+│  ├─ restaurants/[id].tsx   # Chi tiết quán
+│  └─ g/[code].tsx           # Phòng nhóm: thành viên, ứng viên, bình chọn, chốt quán
+├─ components/               # RestaurantCard, FilterSheet, CrowdBadge, UnverifiedBadge...
+├─ lib/
+│  ├─ recommend.ts           # Logic lọc và gợi ý (có unit test)
+│  ├─ geo.ts, format.ts      # Tính khoảng cách và thời gian đi bộ; định dạng giá
+│  ├─ store/filters.ts       # Bộ lọc (Zustand, lưu lại khi mở lại app)
+│  ├─ supabase.ts            # Supabase client + đăng nhập ẩn danh
+│  └─ api/                   # Truy vấn quán, nhóm, phiếu bầu
+├─ data/                     # Dữ liệu gốc: restaurants.json, crowd.json, campus.json
+└─ types/models.ts
+supabase/
+├─ migrations/               # SQL: 0001 schema+RLS+RPC, 0002 quyền app, 0003 giá nullable, 0004 quyền seed
+└─ seed.ts                   # Nạp src/data/*.json lên Supabase
+__tests__/                   # Unit test
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Khi chưa có `.env`, app tự dùng dữ liệu trong `src/data/*.json`. Ở chế độ này các chức năng nhóm không hoạt động.
 
-### Other setup steps
+---
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## 5. Database (chỉ người quản lý Supabase project, hiện là Hùng)
 
-## Learn more
+Project dùng chung **đã được thiết lập xong**. Phần này chỉ cần khi tạo project mới hoặc cập nhật dữ liệu.
 
-To learn more about developing your project with Expo, look at the following resources:
+1. Trong **SQL Editor**, chạy lần lượt `supabase/migrations/0001` → `0004`. Mỗi file chạy **một lần**.
+2. Bật **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
+3. Nạp hoặc cập nhật dữ liệu quán sau khi sửa `src/data/*.json`:
+   ```powershell
+   npx tsx --env-file=.env supabase/seed.ts
+   ```
+   - Lệnh này cần dòng `SUPABASE_SERVICE_ROLE_KEY=sb_secret_...` trong `.env`. Đây là secret key: **chỉ người seed giữ**, không đặt tiền tố `EXPO_PUBLIC_`, không gửi qua chat.
+   - Seed dùng upsert, nên chạy lại nhiều lần không bị trùng dữ liệu.
+4. Khi thêm bảng hoặc hàm mới, nhớ thêm `GRANT` cho `anon`, `authenticated` và `service_role`. Project Supabase mới **không tự cấp quyền**; thiếu `GRANT` sẽ gặp lỗi `42501 permission denied`.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+---
 
-## Join the community
+## 6. Lỗi thường gặp
 
-Join our community of developers creating universal apps.
+| Lỗi | Cách xử lý |
+|---|---|
+| *You need to be signed in to Expo Go and Expo CLI* | Chạy `npx expo login` và đăng nhập cùng tài khoản đó trong Expo Go |
+| Danh sách quán trống hoặc không có chức năng nhóm | Kiểm tra `.env` đã điền đúng chưa, rồi chạy lại `npx expo start -c` |
+| `42501 permission denied for table ...` | Thiếu `GRANT` trong database. Báo Hùng (xem mục 5, bước 4) |
+| `Authentication required` khi tạo nhóm | Đăng nhập ẩn danh trên Supabase chưa bật |
+| Điện thoại không kết nối được dev server | Cho điện thoại và máy tính dùng cùng wifi, hoặc chạy `npx expo start --tunnel` |
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+**Lỗi có sẵn, không ảnh hưởng chạy app trên điện thoại:**
+- `npx tsc --noEmit` báo 1 lỗi ở `src/components/app-tabs.web.tsx`. Đây là file web còn sót từ template.
+- `npx expo lint` báo 2 lỗi `react-hooks/set-state-in-effect` ở `src/app/restaurants/[id].tsx` và `src/app/g/[code].tsx`.
+
+---
+
+## 7. Tiến độ (cập nhật 12/12/2026)
+
+| Phase | Nội dung | Trạng thái |
+|---|---|---|
+| 0 | Khởi tạo Expo, Supabase, migration, đăng nhập ẩn danh | ✅ Xong |
+| 1 | Dữ liệu quán (Task #4, #14) | 🟡 Có 20 quán thật từ web (`verified=false`). Mới 4 quán có giá; chưa có thời gian phục vụ, ảnh, nhận xét, độ đông. **Cần khảo sát thực tế** |
+| 2 | Gợi ý và lọc (Task #1–#3) | 🟡 Có code và unit test. Cần test trên máy thật với dữ liệu thật |
+| 3 | Chi tiết quán và độ đông (Task #5, #6, #15, #16) | 🟡 Có màn hình, thiếu dữ liệu menu và độ đông |
+| 4 | Nhóm và link mời (Task #7–#9) | 🟡 Có code, cần test với 3 máy |
+| 5 | Bình chọn và chốt quán (Task #10–#13) | 🟡 Có code, cần test luồng đầy đủ |
+| 6 | Tích hợp, build APK, so sánh với Team B (Task #17–#20) | ⬜ Chưa làm |
+
+Danh sách task chi tiết theo người phụ trách nằm trong Google Sheet quản lý tiến độ của môn.

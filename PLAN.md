@@ -30,23 +30,39 @@
 
 **Mục tiêu:** Dựng toàn bộ MVP Team A từ đầu trong `d:\Hoc\2026.1\ITSSN\MVP`, bám theo 20 task của sheet, chạy được trên Android và iOS, sẵn sàng để so sánh với Team B (14/12) và cho phỏng vấn giải pháp lần 2 (17/12).
 
+## Cập nhật 12/12/2026: quyết định phát sinh khi triển khai
+
+- **Đường dẫn thực tế:** code nằm trong `src/` (`src/app`, `src/lib`, `src/data`...), không phải ở thư mục gốc như bản plan đầu. Các mục bên dưới đã được sửa theo.
+- **UI dùng `StyleSheet`** của React Native, không dùng NativeWind.
+- **Phải cấp quyền thủ công trong database.** Project Supabase mới không tự cấp quyền bảng, nên phải có migration `GRANT`:
+  - `0002_grants.sql`: cho `anon` và `authenticated` (app).
+  - `0004_service_role_grants.sql`: cho `service_role` (seed).
+  - Từ nay, mỗi bảng hoặc hàm mới đều phải kèm `GRANT`.
+- **Giá được phép để trống** (`0003_nullable_price.sql`). Nhiều quán thật chưa có nguồn công khai ghi giá. Theo quy tắc "không tạo số liệu giả", giá chưa biết để `null`, app hiển thị "Giá chưa xác định", và bộ lọc ngân sách vẫn giữ lại các quán này (giống cách xử lý thời gian chưa xác định).
+- **Nguồn dữ liệu ban đầu:** 20 quán thật lấy từ toplist.vn và OpenStreetMap. Tất cả đặt `verified=false`, tọa độ của nhiều quán là gần đúng, mỗi quán ghi rõ nguồn trong trường `source`. Vẫn cần khảo sát thực tế để bổ sung và xác minh.
+- **Supabase dùng chung:** cả team dùng một project. Publishable key gửi nội bộ qua Slack; secret key chỉ người seed giữ.
+- **Quy trình Git:** mỗi người làm trên nhánh `dev-<tên>`, rồi tạo Pull Request vào `main`.
+
+**Tiến độ:** xem bảng ở mục "Tiến độ" trong [README.md](README.md).
+
 ---
 
 ## Tech stack
 
-- **React Native + Expo** (SDK mới nhất, TypeScript)
+- **React Native + Expo** (SDK 58, TypeScript)
   - **Expo Router:** điều hướng theo file, hỗ trợ deep link.
   - `expo-image`: hiển thị ảnh, cố định khung bằng `contentFit="cover"` + `aspectRatio`.
   - `expo-clipboard` và API `Share` của React Native: chia sẻ link mời.
   - `expo-location` (tùy chọn): lấy vị trí hiện tại thay cho việc chọn tòa nhà.
-- **UI:** NativeWind (Tailwind cho React Native), hoặc StyleSheet nếu team quen hơn.
+- **UI:** `StyleSheet` của React Native, màu sắc khai báo trong `src/constants/palette.ts`.
 - **State:** Zustand giữ bộ lọc (store toàn cục, nên back từ chi tiết không bị reset). Lưu thêm bằng AsyncStorage để mở lại app vẫn còn.
 - **Backend: Supabase**
   - Postgres
   - **Anonymous Auth:** mỗi máy có một `user_id` ổn định (session lưu trong AsyncStorage), dùng để chống trùng thành viên và trùng phiếu
   - **Realtime:** cập nhật thành viên và phiếu bầu tức thì
-  - **RPC** (Postgres function): `join_group`, `cast_vote`, `confirm_choice`, kiểm tra quyền ở phía server
-- **Test:** Jest (`jest-expo`) + React Native Testing Library. **Maestro** (tùy chọn) cho test E2E trên máy thật hoặc giả lập.
+  - **RPC** (Postgres function): `create_group`, `join_group`, `add_candidate`, `cast_vote`, `confirm_choice`, kiểm tra quyền ở phía server
+- **Test:** Jest (`jest-expo`) cho logic. **Maestro** (tùy chọn) cho test E2E trên máy thật hoặc giả lập.
+- **Lint:** ESLint với `eslint-config-expo` (`npx expo lint`).
 - **Phân phối demo:**
   - Expo Go: chạy `npx expo start --tunnel`, quét QR là dùng được trên cả Android và iOS.
   - EAS Build (profile `preview`): xuất file APK Android để người phỏng vấn cài thử.
@@ -55,30 +71,37 @@
 
 ```
 MVP/
-├─ app.json                          # name, scheme (vd "itssn-teama") cho deep link
-├─ app/                              # Expo Router
-│  ├─ _layout.tsx                    # Stack gốc; đăng nhập ẩn danh Supabase khi khởi động
-│  ├─ (tabs)/_layout.tsx             # Tab bar: "Tìm quán" | "Nhóm"
-│  ├─ (tabs)/index.tsx               # Màn gợi ý: hero "Chọn quán kịp giờ học" + bộ lọc + danh sách
-│  ├─ (tabs)/groups.tsx              # Tạo nhóm, nhập mã phòng, danh sách nhóm đã tham gia
-│  ├─ restaurants/[id].tsx           # Chi tiết quán
-│  └─ g/[code].tsx                   # Phòng nhóm (deep link itssn-teama://g/CODE)
-├─ components/                       # FilterSheet, FilterChips, RestaurantCard, MenuList, ReviewList,
-│                                    # CrowdBadge, UnverifiedBadge, MemberList, CandidateList,
-│                                    # VoteResult, ShareInviteButton, EmptyState
-├─ lib/
-│  ├─ supabase.ts                    # client + AsyncStorage session
-│  ├─ geo.ts                         # haversine, thời gian đi bộ
-│  ├─ recommend.ts                   # Hàm thuần: tính thời gian, lọc, chấm điểm, lý do phù hợp
-│  ├─ store/filters.ts               # Zustand + persist
-│  └─ api/{restaurants,groups,votes}.ts
-├─ data/
-│  ├─ restaurants.json               # 20 quán (từ Task 4), menu, reviews
-│  ├─ crowd.json                     # khung giờ đông + nguồn + updated_at (từ Task 14)
-│  └─ campus.json                    # tọa độ các tòa nhà ĐHBK (D3, D5, D9, C7, TC...)
+├─ app.json                          # name "Bách Khoa Ăn Gì?", scheme "itssn-teama" cho deep link
+├─ src/
+│  ├─ app/                           # Expo Router
+│  │  ├─ _layout.tsx                 # Stack gốc; đăng nhập ẩn danh Supabase khi khởi động
+│  │  ├─ (tabs)/_layout.tsx          # Tab bar: "Tìm quán" | "Nhóm"
+│  │  ├─ (tabs)/index.tsx            # Màn gợi ý: hero "Chọn quán kịp giờ học" + bộ lọc + danh sách
+│  │  ├─ (tabs)/groups.tsx           # Tạo nhóm, nhập mã phòng, danh sách nhóm đã tham gia
+│  │  ├─ restaurants/[id].tsx        # Chi tiết quán (menu, nhận xét, độ đông)
+│  │  └─ g/[code].tsx                # Phòng nhóm: thành viên, ứng viên, bình chọn, kết quả, chốt quán
+│  ├─ components/                    # RestaurantCard, FilterSheet, FilterChips, CrowdBadge,
+│  │                                 # UnverifiedBadge, EmptyState
+│  ├─ constants/palette.ts           # màu sắc
+│  ├─ lib/
+│  │  ├─ supabase.ts                 # client + AsyncStorage session + đăng nhập ẩn danh
+│  │  ├─ geo.ts                      # haversine, thời gian đi bộ
+│  │  ├─ recommend.ts                # Hàm thuần: tính thời gian, lọc, chấm điểm, lý do phù hợp
+│  │  ├─ format.ts                   # định dạng giá (hỗ trợ giá chưa xác định)
+│  │  ├─ store/filters.ts            # Zustand + persist
+│  │  └─ api/{restaurants,groups}.ts # truy vấn quán; nhóm + ứng viên + phiếu (RPC)
+│  ├─ data/
+│  │  ├─ restaurants.json            # 20 quán thật (Task 4), menu, reviews
+│  │  ├─ crowd.json                  # khung giờ đông + nguồn + updated_at (Task 14)
+│  │  └─ campus.json                 # tọa độ các tòa nhà ĐHBK (D3, D5, D9, C7, C1, TC, B1)
+│  └─ types/models.ts
 ├─ supabase/
-│  ├─ migrations/0001_init.sql       # schema + RLS + RPC
-│  └─ seed.ts                        # đẩy data/*.json vào DB (chạy trên máy dev bằng service key)
+│  ├─ migrations/
+│  │  ├─ 0001_init.sql               # schema + RLS + RPC + Realtime
+│  │  ├─ 0002_grants.sql             # quyền cho anon/authenticated (app)
+│  │  ├─ 0003_nullable_price.sql     # cho phép giá null
+│  │  └─ 0004_service_role_grants.sql# quyền cho service_role (seed)
+│  └─ seed.ts                        # đẩy src/data/*.json vào DB (máy dev, secret key)
 └─ __tests__/recommend.test.ts
 ```
 
@@ -86,7 +109,7 @@ MVP/
 
 | Bảng | Cột chính |
 |---|---|
-| `restaurants` | id, name, image_url, address, lat, lng, price_min, price_max, rating, avg_serve_min, avg_eat_min, verified, source, updated_at |
+| `restaurants` | id, name, image_url, address, lat, lng, price_min, price_max, rating, avg_serve_min, avg_eat_min, verified, source, updated_at. Các trường giá, đánh giá và thời gian được phép `null`, hiển thị là "Chưa xác định" |
 | `menu_items` | id, restaurant_id, name, price, description, image_url, verified |
 | `reviews` | id, restaurant_id, author, rating, content, source, verified |
 | `crowd_info` | restaurant_id, time_slot (vd `11:30-12:00`), level (`low/medium/high`), est_wait_min, source, reliable, updated_at |
@@ -97,17 +120,19 @@ MVP/
 
 **RLS:** bảng quán và menu ai cũng đọc được. Bảng nhóm, thành viên và phiếu chỉ thành viên của nhóm đọc được.
 
-**Ghi dữ liệu nhóm qua RPC:**
+**Quyền (GRANT):** RLS chỉ lọc dòng; role vẫn cần được cấp quyền ở mức bảng và hàm (`0002`, `0004`). Thiếu quyền sẽ báo lỗi `42501 permission denied`.
+
+**Ghi dữ liệu nhóm qua RPC** (`create_group` và `add_candidate` hoạt động tương tự):
 - `join_group(code, nickname)`: báo lỗi nếu code không tồn tại; dùng `on conflict do nothing` để không ghi trùng thành viên.
 - `cast_vote(group_id, restaurant_id)`: chỉ thành viên mới bầu được, chỉ bầu quán có trong danh sách ứng viên.
 - `confirm_choice(group_id, restaurant_id)`: chỉ thành viên mới gọi được, quán phải là ứng viên. Hàm set `status='decided'`.
 
-## Logic cốt lõi: `lib/recommend.ts`
+## Logic cốt lõi: `src/lib/recommend.ts`
 
 **Đầu vào:**
 - `origin`: tòa nhà đang học (chọn từ `campus.json`) hoặc vị trí GPS
 - `maxDistanceM`
-- `priceRange`
+- `maxPrice`
 - `minRating`
 - `minutesUntilClass`
 
@@ -120,6 +145,7 @@ MVP/
 - `totalMin > minutesUntilClass − 5 phút dự phòng`: loại quán.
 - Thiếu dữ liệu để tính thời gian: **không loại**, gắn trạng thái `timeStatus: 'unknown'` và hiển thị "Chưa xác định".
 - Lọc kết hợp các tiêu chí còn lại: khoảng cách, giá, đánh giá.
+- Giá chưa xác định (`null`): **không loại** khỏi bộ lọc ngân sách, nhưng được ít điểm hơn và có lý do "Giá: Chưa xác định".
 
 **Sắp xếp:** điểm phù hợp. Ưu tiên quán đạt giới hạn thời gian, rồi đến ngân sách, đánh giá, khoảng cách.
 
@@ -129,25 +155,26 @@ MVP/
 
 ## Lộ trình triển khai (mỗi phase ánh xạ tới task trong sheet)
 
-### Phase 0: Khởi tạo (≈0.5 ngày)
+### Phase 0: Khởi tạo ✅ Xong
 - Tạo project bằng `npx create-expo-app` (template có Expo Router + TypeScript).
-- Cài các thư viện: `@supabase/supabase-js`, `@react-native-async-storage/async-storage`, `zustand`, `expo-image`, `expo-clipboard`, `nativewind`, `jest-expo`.
+- Cài các thư viện: `@supabase/supabase-js`, `@react-native-async-storage/async-storage`, `zustand`, `expo-image`, `expo-clipboard`, `jest-expo`, ESLint.
 - Khai báo `scheme` trong `app.json` để dùng deep link.
-- Tạo Supabase project, viết `0001_init.sql`, bật Anonymous Auth.
+- Tạo Supabase project dùng chung, chạy migration `0001`→`0004`, bật Anonymous Auth.
 - Tạo `.env` chứa `EXPO_PUBLIC_SUPABASE_URL` và `EXPO_PUBLIC_SUPABASE_ANON_KEY` (không commit).
-- `git init` và tạo nhánh `dev`. Kiểm tra app chạy được trên Expo Go ở cả 3 máy của team.
+- Repo GitHub: nhánh `main` + nhánh `dev-<tên>` cho từng người. Hướng dẫn setup nằm trong `README.md`.
 
-### Phase 1: Dữ liệu (Task #4, #14, phụ trách: Hùng)
-- Chuẩn hóa dữ liệu 20 quán vào `data/restaurants.json`: thông tin quán, menu, ảnh, nhận xét, cờ `verified`.
-- Upload ảnh lên Supabase Storage, lưu URL vào dữ liệu.
-- Lập `data/crowd.json`: khung giờ đông tham khảo, `source`, `updated_at`, `reliable`. Quán không có nguồn tin cậy thì để trống.
-- Lập `data/campus.json`: tọa độ các tòa nhà học.
-- Viết `supabase/seed.ts` để nạp dữ liệu vào DB.
-- **Lưu ý:** dùng dữ liệu thật team đã thu thập. Không bịa quán hay số liệu. Nếu chưa có file thì để TODO chứ không điền dữ liệu giả.
+### Phase 1: Dữ liệu (Task #4, #14, phụ trách: Hùng) 🟡 Đang làm
+- ✅ Đã có 20 quán thật trong `src/data/restaurants.json` (toplist.vn + OpenStreetMap, `verified=false`), đã seed lên Supabase.
+- ⬜ Khảo sát thực tế: bổ sung giá (mới có 4/20 quán), thời gian phục vụ và thời gian ăn, ảnh, menu, nhận xét. Quán nào đã kiểm chứng thì đặt `verified=true`.
+- ⬜ Upload ảnh lên Supabase Storage, lưu URL vào dữ liệu.
+- ⬜ Lập `src/data/crowd.json`: khung giờ đông tham khảo, `source`, `updated_at`, `reliable`. Quán không có nguồn tin cậy thì để trống.
+- ✅ `src/data/campus.json`: tọa độ các tòa nhà học.
+- ✅ `supabase/seed.ts`: nạp dữ liệu vào DB bằng `npx tsx --env-file=.env supabase/seed.ts` (upsert, chạy lại an toàn).
+- **Lưu ý:** không bịa quán hay số liệu. Thông tin chưa có nguồn thì để `null`.
 
-### Phase 2: Gợi ý và lọc (Task #1, #2)
-- `lib/geo.ts`, `lib/recommend.ts` kèm unit test.
-- `lib/store/filters.ts`: Zustand + persist.
+### Phase 2: Gợi ý và lọc (Task #1, #2, #3) 🟡 Có code, cần test trên máy thật
+- `src/lib/geo.ts`, `src/lib/recommend.ts` kèm unit test (`__tests__/recommend.test.ts`).
+- `src/lib/store/filters.ts`: Zustand + persist.
 - Tab "Tìm quán":
   - Hero nêu rõ mục đích "Chọn quán kịp giờ học".
   - FilterSheet (bottom sheet): tòa nhà, số phút còn lại, khoảng cách, giá, đánh giá.
@@ -156,7 +183,7 @@ MVP/
   - Khi không có quán phù hợp: dùng EmptyState kèm gợi ý nới tiêu chí.
 - Khi mở danh sách từ phòng nhóm (`?group=CODE`), mỗi thẻ có thêm nút "Thêm vào nhóm".
 
-### Phase 3: Chi tiết quán + độ đông (Task #5, #15)
+### Phase 3: Chi tiết quán + độ đông (Task #5, #15) 🟡 Có màn hình, thiếu dữ liệu menu và độ đông
 - Màn `restaurants/[id]`:
   - Phần tổng quan.
   - MenuList: tên món, giá, mô tả, ảnh. Khung ảnh cố định tỉ lệ, tránh lỗi cắt ảnh dọc.
@@ -165,7 +192,7 @@ MVP/
   - Nút back của Stack quay về danh sách, bộ lọc vẫn giữ nguyên nhờ Zustand.
 - `CrowdBadge`: mức độ đông + "chờ ~X phút" + "cập nhật lúc …". Nếu thiếu dữ liệu hoặc dữ liệu không tin cậy thì hiện "Chưa có thông tin". Badge này dùng ở cả danh sách và màn chi tiết.
 
-### Phase 4: Nhóm và link mời (Task #7, #8)
+### Phase 4: Nhóm và link mời (Task #7, #8) 🟡 Có code, cần test với 3 máy
 - Tab "Nhóm":
   - **Tạo nhóm:** nhập tên nhóm và nickname, sinh `code` duy nhất, người tạo tự động là thành viên. Sau đó chuyển tới `g/[code]`.
   - **Tham gia bằng mã:** ô nhập mã phòng gọi `join_group`.
@@ -178,7 +205,7 @@ MVP/
 - **ShareInviteButton:** `Share.share()` gửi một tin nhắn gồm mã phòng, deep link và hướng dẫn cài app (link Expo Go hoặc APK). Có thêm nút copy mã bằng `expo-clipboard`.
 - **Lưu ý:** khi chạy qua Expo Go, deep link có dạng `exp://…/--/g/CODE`. Vì vậy mã phòng nhập tay là phương án chính khi demo.
 
-### Phase 5: Bình chọn, kết quả, chốt quán (Task #10, #11, #12)
+### Phase 5: Bình chọn, kết quả, chốt quán (Task #10, #11, #12) 🟡 Có code, cần test luồng đầy đủ
 - **Thêm ứng viên:** từ danh sách gợi ý (`?group=CODE`) hoặc màn chi tiết. Trùng thì bỏ qua.
 - **Bình chọn:**
   - CandidateList hiện cùng một danh sách cho mọi thành viên, kèm thông tin so sánh: giá, thời gian, độ đông.
@@ -191,7 +218,7 @@ MVP/
   - Mọi thành viên thấy banner "Đã chốt: …" kể cả khi mở lại nhóm.
   - Không có đồng hồ 3 phút, không auto-decide.
 
-### Phase 6: Kiểm thử, tích hợp, phân phối (Task #3, #6, #9, #13, #16, #17)
+### Phase 6: Kiểm thử, tích hợp, phân phối (Task #3, #6, #9, #13, #16, #17) ⬜ Chưa làm
 
 | Task | Nội dung kiểm thử |
 |---|---|
