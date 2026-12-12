@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -22,6 +23,7 @@ import {
 } from '@/lib/api/groups';
 import { fetchRestaurantsWithCrowd } from '@/lib/api/restaurants';
 import { formatPriceRange } from '@/lib/format';
+import { useProfileStore } from '@/lib/store/profile';
 import { ensureAnonymousSession, getSupabaseClient } from '@/lib/supabase';
 import { tallyVotes } from '@/lib/votes';
 import type {
@@ -59,7 +61,8 @@ export default function GroupRoomScreen() {
 
   const [data, setData] = useState<RoomData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [nickname, setNickname] = useState('');
+  const nickname = useProfileStore((s) => s.nickname);
+  const setNickname = useProfileStore((s) => s.setNickname);
   const [joining, setJoining] = useState(false);
 
   const applyResult = useCallback((promise: Promise<RoomData>) => {
@@ -136,7 +139,9 @@ export default function GroupRoomScreen() {
   }
 
   async function handleShareInvite() {
-    const deepLink = `itssn-teama://g/${code}`;
+    // Expo Go: exp://<ip>:8081/--/g/CODE (chỉ mở được khi dev server đang chạy);
+    // bản build/APK: itssn-teama://g/CODE. Mã phòng luôn kèm theo để nhập tay.
+    const deepLink = Linking.createURL(`g/${code}`);
     await Share.share({
       message: `Mời bạn vào nhóm ăn trưa "${group?.name ?? ''}"!\nMã phòng: ${code}\nLink mở app: ${deepLink}\n(Nếu chưa có app, hãy mở Expo Go hoặc cài bản APK từ nhóm, rồi nhập mã phòng ở tab "Nhóm")`,
     });

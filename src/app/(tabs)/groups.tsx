@@ -13,6 +13,7 @@ import {
 import { EmptyState } from '@/components/EmptyState';
 import { Palette } from '@/constants/palette';
 import { createGroup, fetchMyGroups, joinGroup } from '@/lib/api/groups';
+import { useProfileStore } from '@/lib/store/profile';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import type { Group } from '@/types/models';
 
@@ -20,7 +21,8 @@ export default function GroupsScreen() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
   const [groupName, setGroupName] = useState('');
-  const [nickname, setNickname] = useState('');
+  const nickname = useProfileStore((s) => s.nickname);
+  const setNickname = useProfileStore((s) => s.setNickname);
   const [joinCode, setJoinCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
