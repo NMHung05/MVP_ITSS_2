@@ -37,6 +37,7 @@
 - **Phải cấp quyền thủ công trong database.** Project Supabase mới không tự cấp quyền bảng, nên phải có migration `GRANT`:
   - `0002_grants.sql`: cho `anon` và `authenticated` (app).
   - `0004_service_role_grants.sql`: cho `service_role` (seed).
+  - `0005_group_preview.sql`: RPC `get_group_preview` để người mở link mời (chưa là thành viên, RLS không cho đọc `groups`) vẫn thấy tên nhóm và tham gia được.
   - Từ nay, mỗi bảng hoặc hàm mới đều phải kèm `GRANT`.
 - **Giá được phép để trống** (`0003_nullable_price.sql`). Nhiều quán thật chưa có nguồn công khai ghi giá. Theo quy tắc "không tạo số liệu giả", giá chưa biết để `null`, app hiển thị "Giá chưa xác định", và bộ lọc ngân sách vẫn giữ lại các quán này (giống cách xử lý thời gian chưa xác định).
 - **Nguồn dữ liệu ban đầu:** 20 quán thật lấy từ toplist.vn và OpenStreetMap. Tất cả đặt `verified=false`, tọa độ của nhiều quán là gần đúng, mỗi quán ghi rõ nguồn trong trường `source`. Vẫn cần khảo sát thực tế để bổ sung và xác minh.
@@ -88,6 +89,7 @@ MVP/
 │  │  ├─ geo.ts                      # haversine, thời gian đi bộ
 │  │  ├─ recommend.ts                # Hàm thuần: tính thời gian, lọc, chấm điểm, lý do phù hợp
 │  │  ├─ format.ts                   # định dạng giá (hỗ trợ giá chưa xác định)
+│  │  ├─ votes.ts                    # tổng hợp phiếu: xếp hạng, dẫn đầu, đồng phiếu
 │  │  ├─ store/filters.ts            # Zustand + persist
 │  │  └─ api/{restaurants,groups}.ts # truy vấn quán; nhóm + ứng viên + phiếu (RPC)
 │  ├─ data/
@@ -100,7 +102,8 @@ MVP/
 │  │  ├─ 0001_init.sql               # schema + RLS + RPC + Realtime
 │  │  ├─ 0002_grants.sql             # quyền cho anon/authenticated (app)
 │  │  ├─ 0003_nullable_price.sql     # cho phép giá null
-│  │  └─ 0004_service_role_grants.sql# quyền cho service_role (seed)
+│  │  ├─ 0004_service_role_grants.sql# quyền cho service_role (seed)
+│  │  └─ 0005_group_preview.sql      # RPC xem trước nhóm cho người mở link mời
 │  └─ seed.ts                        # đẩy src/data/*.json vào DB (máy dev, secret key)
 └─ __tests__/recommend.test.ts
 ```
@@ -159,7 +162,7 @@ MVP/
 - Tạo project bằng `npx create-expo-app` (template có Expo Router + TypeScript).
 - Cài các thư viện: `@supabase/supabase-js`, `@react-native-async-storage/async-storage`, `zustand`, `expo-image`, `expo-clipboard`, `jest-expo`, ESLint.
 - Khai báo `scheme` trong `app.json` để dùng deep link.
-- Tạo Supabase project dùng chung, chạy migration `0001`→`0004`, bật Anonymous Auth.
+- Tạo Supabase project dùng chung, chạy migration `0001`→`0005`, bật Anonymous Auth.
 - Tạo `.env` chứa `EXPO_PUBLIC_SUPABASE_URL` và `EXPO_PUBLIC_SUPABASE_ANON_KEY` (không commit).
 - Repo GitHub: nhánh `main` + nhánh `dev-<tên>` cho từng người. Hướng dẫn setup nằm trong `README.md`.
 
@@ -192,7 +195,7 @@ MVP/
   - Nút back của Stack quay về danh sách, bộ lọc vẫn giữ nguyên nhờ Zustand.
 - `CrowdBadge`: mức độ đông + "chờ ~X phút" + "cập nhật lúc …". Nếu thiếu dữ liệu hoặc dữ liệu không tin cậy thì hiện "Chưa có thông tin". Badge này dùng ở cả danh sách và màn chi tiết.
 
-### Phase 4: Nhóm và link mời (Task #7, #8) 🟡 Có code, cần test với 3 máy
+### Phase 4: Nhóm và link mời (Task #7, #8) 🟡 Đã sửa lỗi link mời và lỗi trùng user ẩn danh, cần test với 3 máy
 - Tab "Nhóm":
   - **Tạo nhóm:** nhập tên nhóm và nickname, sinh `code` duy nhất, người tạo tự động là thành viên. Sau đó chuyển tới `g/[code]`.
   - **Tham gia bằng mã:** ô nhập mã phòng gọi `join_group`.
@@ -205,7 +208,7 @@ MVP/
 - **ShareInviteButton:** `Share.share()` gửi một tin nhắn gồm mã phòng, deep link và hướng dẫn cài app (link Expo Go hoặc APK). Có thêm nút copy mã bằng `expo-clipboard`.
 - **Lưu ý:** khi chạy qua Expo Go, deep link có dạng `exp://…/--/g/CODE`. Vì vậy mã phòng nhập tay là phương án chính khi demo.
 
-### Phase 5: Bình chọn, kết quả, chốt quán (Task #10, #11, #12) 🟡 Có code, cần test luồng đầy đủ
+### Phase 5: Bình chọn, kết quả, chốt quán (Task #10, #11, #12) 🟡 Đã hoàn thiện giao diện và logic, cần test luồng đầy đủ trên máy thật
 - **Thêm ứng viên:** từ danh sách gợi ý (`?group=CODE`) hoặc màn chi tiết. Trùng thì bỏ qua.
 - **Bình chọn:**
   - CandidateList hiện cùng một danh sách cho mọi thành viên, kèm thông tin so sánh: giá, thời gian, độ đông.

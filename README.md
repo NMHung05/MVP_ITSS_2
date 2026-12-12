@@ -88,6 +88,7 @@ src/
 ├─ components/               # RestaurantCard, FilterSheet, CrowdBadge, UnverifiedBadge...
 ├─ lib/
 │  ├─ recommend.ts           # Logic lọc và gợi ý (có unit test)
+│  ├─ votes.ts               # Tổng hợp phiếu, tìm quán dẫn đầu, đồng phiếu (có unit test)
 │  ├─ geo.ts, format.ts      # Tính khoảng cách và thời gian đi bộ; định dạng giá
 │  ├─ store/filters.ts       # Bộ lọc (Zustand, lưu lại khi mở lại app)
 │  ├─ supabase.ts            # Supabase client + đăng nhập ẩn danh
@@ -95,7 +96,7 @@ src/
 ├─ data/                     # Dữ liệu gốc: restaurants.json, crowd.json, campus.json
 └─ types/models.ts
 supabase/
-├─ migrations/               # SQL: 0001 schema+RLS+RPC, 0002 quyền app, 0003 giá nullable, 0004 quyền seed
+├─ migrations/               # SQL: 0001 schema+RLS+RPC, 0002 quyền app, 0003 giá nullable, 0004 quyền seed, 0005 xem trước nhóm từ link mời
 └─ seed.ts                   # Nạp src/data/*.json lên Supabase
 __tests__/                   # Unit test
 ```
@@ -108,7 +109,7 @@ Khi chưa có `.env`, app tự dùng dữ liệu trong `src/data/*.json`. Ở ch
 
 Project dùng chung **đã được thiết lập xong**. Phần này chỉ cần khi tạo project mới hoặc cập nhật dữ liệu.
 
-1. Trong **SQL Editor**, chạy lần lượt `supabase/migrations/0001` → `0004`. Mỗi file chạy **một lần**.
+1. Trong **SQL Editor**, chạy lần lượt `supabase/migrations/0001` → `0005`. Mỗi file chạy **một lần**.
 2. Bật **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
 3. Nạp hoặc cập nhật dữ liệu quán sau khi sửa `src/data/*.json`:
    ```powershell
@@ -128,11 +129,10 @@ Project dùng chung **đã được thiết lập xong**. Phần này chỉ cầ
 | Danh sách quán trống hoặc không có chức năng nhóm | Kiểm tra `.env` đã điền đúng chưa, rồi chạy lại `npx expo start -c` |
 | `42501 permission denied for table ...` | Thiếu `GRANT` trong database. Báo Hùng (xem mục 5, bước 4) |
 | `Authentication required` khi tạo nhóm | Đăng nhập ẩn danh trên Supabase chưa bật |
+| Mở link mời báo *"Không tải được phòng nhóm"* | Database thiếu migration `0005_group_preview.sql`. Báo Hùng |
 | Điện thoại không kết nối được dev server | Cho điện thoại và máy tính dùng cùng wifi, hoặc chạy `npx expo start --tunnel` |
 
-**Lỗi có sẵn, không ảnh hưởng chạy app trên điện thoại:**
-- `npx tsc --noEmit` báo 1 lỗi ở `src/components/app-tabs.web.tsx`. Đây là file web còn sót từ template.
-- `npx expo lint` báo 2 lỗi `react-hooks/set-state-in-effect` ở `src/app/restaurants/[id].tsx` và `src/app/g/[code].tsx`.
+Hiện tại `npx tsc --noEmit` và `npx expo lint` đều sạch lỗi; nếu thấy lỗi mới thì sửa trước khi push.
 
 ---
 
@@ -144,8 +144,8 @@ Project dùng chung **đã được thiết lập xong**. Phần này chỉ cầ
 | 1 | Dữ liệu quán (Task #4, #14) | 🟡 Có 20 quán thật từ web (`verified=false`). Mới 4 quán có giá; chưa có thời gian phục vụ, ảnh, nhận xét, độ đông. **Cần khảo sát thực tế** |
 | 2 | Gợi ý và lọc (Task #1–#3) | 🟡 Có code và unit test. Cần test trên máy thật với dữ liệu thật |
 | 3 | Chi tiết quán và độ đông (Task #5, #6, #15, #16) | 🟡 Có màn hình, thiếu dữ liệu menu và độ đông |
-| 4 | Nhóm và link mời (Task #7–#9) | 🟡 Có code, cần test với 3 máy |
-| 5 | Bình chọn và chốt quán (Task #10–#13) | 🟡 Có code, cần test luồng đầy đủ |
+| 4 | Nhóm và link mời (Task #7–#9) | 🟡 Đã sửa lỗi không vào được nhóm bằng link mời và lỗi tạo trùng user ẩn danh. Cần test với 3 máy |
+| 5 | Bình chọn và chốt quán (Task #10–#13) | 🟡 Có thanh tỉ lệ phiếu, xử lý đồng phiếu, hỏi xác nhận trước khi chốt, khóa bình chọn sau khi chốt; logic đếm phiếu có unit test. Cần test luồng đầy đủ trên máy thật |
 | 6 | Tích hợp, build APK, so sánh với Team B (Task #17–#20) | ⬜ Chưa làm |
 
 Danh sách task chi tiết theo người phụ trách nằm trong Google Sheet quản lý tiến độ của môn.
