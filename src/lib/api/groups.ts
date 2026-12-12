@@ -145,3 +145,19 @@ export async function confirmChoice(groupId: string, restaurantId: string): Prom
   if (error) throw new Error(error.message);
   return data as Group;
 }
+
+/** Id các quán đã là ứng viên của nhóm (để danh sách gợi ý hiện "Đã thêm vào nhóm"). */
+export async function fetchCandidateIds(groupId: string): Promise<string[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return [];
+  await ensureAnonymousSession();
+  const { data, error } = await supabase
+    .from('group_candidates')
+    .select('restaurant_id')
+    .eq('group_id', groupId);
+  if (error) {
+    console.warn('Failed to fetch candidates:', error.message);
+    return [];
+  }
+  return ((data as { restaurant_id: string }[] | null) ?? []).map((c) => c.restaurant_id);
+}

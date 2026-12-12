@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import campusBuildings from '@/data/campus.json';
 import { Palette } from '@/constants/palette';
-import { useFilterStore } from '@/lib/store/filters';
+import { shiftClassTime, suggestClassTime } from '@/lib/classTime';
+import { useClassCountdown, useFilterStore } from '@/lib/store/filters';
 import type { CampusBuilding } from '@/types/models';
 
 const BUILDINGS = campusBuildings as CampusBuilding[];
@@ -56,6 +57,7 @@ export function FilterSheet({ visible, onClose }: Props) {
     buildingId,
     useGps,
     minutesUntilClass,
+    classTime,
     maxDistanceM,
     maxPrice,
     minRating,
@@ -63,12 +65,14 @@ export function FilterSheet({ visible, onClose }: Props) {
     setUseGps,
     setGpsCoords,
     setMinutesUntilClass,
+    setClassTime,
     setMaxDistanceM,
     setMaxPrice,
     setMinRating,
     resetFilters,
   } = useFilterStore();
 
+  const countdown = useClassCountdown();
   const [locating, setLocating] = useState(false);
 
   async function handleSelectGps() {
@@ -145,26 +149,93 @@ export function FilterSheet({ visible, onClose }: Props) {
             </View>
 
             <Text style={styles.sectionLabel}>
-              Thời gian còn lại trước giờ học (trừ sẵn 5p dự phòng)
+              Thời gian trước giờ học (app chừa sẵn 5p dự phòng)
             </Text>
-            <View style={styles.optionWrap}>
-              {TIME_OPTIONS.map((opt) => {
-                const active = minutesUntilClass === opt.value;
-                return (
-                  <Pressable
-                    key={String(opt.value)}
-                    style={[styles.pill, active && styles.pillActive]}
-                    onPress={() => setMinutesUntilClass(opt.value)}
-                  >
-                    <Text
-                      style={[styles.pillText, active && styles.pillTextActive]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View style={styles.segment}>
+              <Pressable
+                style={[styles.segmentItem, classTime != null && styles.segmentItemActive]}
+                onPress={() => {
+                  if (classTime == null) setClassTime(suggestClassTime(new Date()));
+                }}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    classTime != null && styles.segmentTextActive,
+                  ]}
+                >
+                  Theo giờ vào lớp
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.segmentItem, classTime == null && styles.segmentItemActive]}
+                onPress={() => {
+                  if (classTime != null) setMinutesUntilClass(minutesUntilClass);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    classTime == null && styles.segmentTextActive,
+                  ]}
+                >
+                  Theo số phút
+                </Text>
+              </Pressable>
             </View>
+
+            {classTime != null ? (
+              <View style={styles.clockBox}>
+                <Text style={styles.clockHint}>Bạn vào lớp lúc</Text>
+                <View style={styles.clockRow}>
+                  {[-15, -5].map((d) => (
+                    <Pressable
+                      key={d}
+                      style={styles.stepBtn}
+                      onPress={() => setClassTime(shiftClassTime(classTime, d))}
+                    >
+                      <Text style={styles.stepBtnText}>{d}p</Text>
+                    </Pressable>
+                  ))}
+                  <Text style={styles.clockText}>{classTime}</Text>
+                  {[5, 15].map((d) => (
+                    <Pressable
+                      key={d}
+                      style={styles.stepBtn}
+                      onPress={() => setClassTime(shiftClassTime(classTime, d))}
+                    >
+                      <Text style={styles.stepBtnText}>+{d}p</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text
+                  style={[styles.clockHint, countdown.passed && styles.clockWarn]}
+                >
+                  {countdown.passed
+                    ? 'Đã tới hoặc đã qua giờ này, hãy chỉnh lại giờ vào lớp.'
+                    : `Còn ${countdown.minutes} phút, tự cập nhật theo đồng hồ.`}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.optionWrap}>
+                {TIME_OPTIONS.map((opt) => {
+                  const active = minutesUntilClass === opt.value;
+                  return (
+                    <Pressable
+                      key={String(opt.value)}
+                      style={[styles.pill, active && styles.pillActive]}
+                      onPress={() => setMinutesUntilClass(opt.value)}
+                    >
+                      <Text
+                        style={[styles.pillText, active && styles.pillTextActive]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
 
             <Text style={styles.sectionLabel}>Khoảng cách tối đa</Text>
             <View style={styles.optionWrap}>
@@ -286,6 +357,70 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: Palette.surfaceAlt,
+    borderRadius: 10,
+    padding: 3,
+  },
+  segmentItem: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  segmentItemActive: {
+    backgroundColor: Palette.surface,
+    borderWidth: 1,
+    borderColor: Palette.primary,
+  },
+  segmentText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.textSecondary,
+  },
+  segmentTextActive: {
+    color: Palette.primary,
+  },
+  clockBox: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 6,
+  },
+  clockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  clockText: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: Palette.primary,
+    minWidth: 96,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+  },
+  clockHint: {
+    fontSize: 13,
+    color: Palette.textSecondary,
+  },
+  clockWarn: {
+    color: Palette.dangerText,
+    fontWeight: '700',
+  },
+  stepBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: Palette.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Palette.border,
+  },
+  stepBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.textSecondary,
   },
   pill: {
     paddingHorizontal: 14,

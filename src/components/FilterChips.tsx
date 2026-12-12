@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import campusBuildings from '@/data/campus.json';
 import { Palette } from '@/constants/palette';
-import { useFilterStore } from '@/lib/store/filters';
+import { useClassCountdown, useFilterStore } from '@/lib/store/filters';
 import type { CampusBuilding } from '@/types/models';
 
 const BUILDINGS = campusBuildings as CampusBuilding[];
@@ -15,11 +15,11 @@ export function FilterChips({ onOpenSheet }: Props) {
   const {
     buildingId,
     useGps,
-    minutesUntilClass,
     maxDistanceM,
     maxPrice,
     minRating,
   } = useFilterStore();
+  const countdown = useClassCountdown();
 
   const building = BUILDINGS.find((b) => b.id === buildingId);
   const originLabel = useGps
@@ -30,11 +30,12 @@ export function FilterChips({ onOpenSheet }: Props) {
     { key: 'origin', label: originLabel, highlight: true },
     {
       key: 'time',
-      label:
-        minutesUntilClass != null
-          ? `Còn ${minutesUntilClass}p vào lớp`
+      label: countdown.classTime
+        ? `Vào lớp ${countdown.classTime} · còn ${countdown.minutes}p`
+        : countdown.minutes != null
+          ? `Còn ${countdown.minutes}p vào lớp`
           : 'Không giới hạn giờ',
-      highlight: minutesUntilClass != null,
+      highlight: countdown.minutes != null,
     },
   ];
 

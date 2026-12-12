@@ -22,11 +22,15 @@ import {
   joinGroup,
 } from '@/lib/api/groups';
 import { fetchRestaurantsWithCrowd } from '@/lib/api/restaurants';
+import { buildDirectionsUrl } from '@/lib/directions';
 import { formatPriceRange } from '@/lib/format';
+import { estimateTrip, getCurrentTimeSlot, judgeTime } from '@/lib/recommend';
+import { useClassCountdown, useOrigin } from '@/lib/store/filters';
 import { useProfileStore } from '@/lib/store/profile';
 import { ensureAnonymousSession, getSupabaseClient } from '@/lib/supabase';
 import { tallyVotes } from '@/lib/votes';
 import type {
+  CrowdInfo,
   Group,
   GroupCandidate,
   GroupMember,
@@ -38,6 +42,7 @@ import type {
 interface RoomData {
   userId: string | null;
   restaurants: Restaurant[];
+  crowdList: CrowdInfo[];
   group: Group | null;
   preview: GroupPreview | null;
   members: GroupMember[];
@@ -48,11 +53,11 @@ interface RoomData {
 /** Tải toàn bộ dữ liệu phòng. Không set state ở đây để effect chỉ set state trong callback. */
 async function loadRoomData(code: string): Promise<RoomData> {
   const userId = await ensureAnonymousSession();
-  const [{ restaurants }, room] = await Promise.all([
+  const [{ restaurants, crowdList }, room] = await Promise.all([
     fetchRestaurantsWithCrowd(),
     fetchGroupRoom(code),
   ]);
-  return { userId, restaurants, ...room };
+  return { userId, restaurants, crowdList, ...room };
 }
 
 export default function GroupRoomScreen() {
@@ -64,6 +69,8 @@ export default function GroupRoomScreen() {
   const nickname = useProfileStore((s) => s.nickname);
   const setNickname = useProfileStore((s) => s.setNickname);
   const [joining, setJoining] = useState(false);
+  const { origin, label: originLabel } = useOrigin();
+  const countdown = useClassCountdown();
 
   const applyResult = useCallback((promise: Promise<RoomData>) => {
     return promise
@@ -111,6 +118,7 @@ export default function GroupRoomScreen() {
   const candidates = useMemo(() => data?.candidates ?? [], [data]);
   const votes = useMemo(() => data?.votes ?? [], [data]);
   const restaurants = useMemo(() => data?.restaurants ?? [], [data]);
+  const crowdList = useMemo(() => data?.crowdList ?? [], [data]);
   const userId = data?.userId ?? null;
 
   const isMember = Boolean(userId && members.some((m) => m.user_id === userId));
@@ -145,6 +153,29 @@ export default function GroupRoomScreen() {
     await Share.share({
       message: `Mời bạn vào nhóm ăn trưa "${group?.name ?? ''}"!\nMã phòng: ${code}\nLink mở app: ${deepLink}\n(Nếu chưa có app, hãy mở Expo Go hoặc cài bản APK từ nhóm, rồi nhập mã phòng ở tab "Nhóm")`,
     });
+  }
+
+  // Thông tin so sánh của từng ứng viên, tính từ điểm xuất phát của chính người xem
+  function describeCandidateTime(r: Restaurant): { text: string; color: string } {
+    const trip = estimateTrip(r, origin, crowdList, getCurrentTimeSlot());
+    const base =
+      trip.totalMin != null
+        ? `Cách ${originLabel} ${trip.distanceM}m · đi + ăn ~${trip.totalMin}p`
+        : `Cách ${originLabel} ${trip.distanceM}m · đi bộ khứ hồi ~${trip.walkRoundTripMin}p`;
+    if (countdown.minutes == null) return { text: base, color: Palette.textMuted };
+    const { status } = judgeTime(trip, countdown.minutes);
+    if (status === 'late') return { text: `${base} · không kịp giờ`, color: Palette.dangerText };
+    if (status === 'tight') return { text: `${base} · sát giờ`, color: Palette.tightText };
+    if (status === 'ok') return { text: `${base} · kịp giờ`, color: Palette.okText };
+    return { text: `${base} · chưa rõ chờ món, ăn`, color: Palette.textMuted };
+  }
+
+  async function handleDirections(r: Restaurant) {
+    try {
+      await Linking.openURL(buildDirectionsUrl(r, origin));
+    } catch {
+      Alert.alert('Không mở được bản đồ', 'Hãy tìm địa chỉ quán trên Google Maps.');
+    }
   }
 
   async function handleCopyCode() {
@@ -283,17 +314,27 @@ export default function GroupRoomScreen() {
             <Text style={styles.decidedSub}>{decidedRestaurant.address}</Text>
           ) : null}
           {group.decided_restaurant_id ? (
-            <Pressable
-              style={styles.decidedBtn}
-              onPress={() =>
-                router.push({
-                  pathname: '/restaurants/[id]',
-                  params: { id: group.decided_restaurant_id as string },
-                })
-              }
-            >
-              <Text style={styles.decidedBtnText}>Xem chi tiết quán</Text>
-            </Pressable>
+            <View style={styles.rowBtns}>
+              <Pressable
+                style={styles.decidedBtn}
+                onPress={() =>
+                  router.push({
+                    pathname: '/restaurants/[id]',
+                    params: { id: group.decided_restaurant_id as string },
+                  })
+                }
+              >
+                <Text style={styles.decidedBtnText}>Xem chi tiết quán</Text>
+              </Pressable>
+              {decidedRestaurant ? (
+                <Pressable
+                  style={styles.decidedBtn}
+                  onPress={() => void handleDirections(decidedRestaurant)}
+                >
+                  <Text style={styles.decidedBtnText}>Chỉ đường</Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -390,6 +431,10 @@ export default function GroupRoomScreen() {
                       {r.rating != null ? ` · ${r.rating.toFixed(1)}★` : ''}
                     </Text>
                   ) : null}
+                  {r ? (() => {
+                    const info = describeCandidateTime(r);
+                    return <Text style={[styles.timeInfo, { color: info.color }]}>{info.text}</Text>;
+                  })() : null}
                   <View style={styles.barTrack}>
                     <View style={[styles.barFill, { width: `${Math.round(share * 100)}%` }]} />
                   </View>
@@ -521,6 +566,7 @@ const styles = StyleSheet.create({
   },
   candidateInfo: { gap: 2 },
   candidateName: { fontSize: 15, fontWeight: '700', color: Palette.text },
+  timeInfo: { fontSize: 12, fontWeight: '600' },
   voteCount: { fontSize: 13, fontWeight: '700', color: Palette.primary },
   barTrack: {
     height: 6,

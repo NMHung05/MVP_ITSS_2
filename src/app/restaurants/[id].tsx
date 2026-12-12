@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,8 +17,15 @@ import { UnverifiedBadge } from '@/components/UnverifiedBadge';
 import { Palette } from '@/constants/palette';
 import { addCandidate } from '@/lib/api/groups';
 import { fetchRestaurantDetail } from '@/lib/api/restaurants';
+import { buildDirectionsUrl } from '@/lib/directions';
 import { formatPriceRange } from '@/lib/format';
-import { getCurrentTimeSlot } from '@/lib/recommend';
+import {
+  describeTimeVerdict,
+  estimateTrip,
+  getCurrentTimeSlot,
+  type VerdictMessage,
+} from '@/lib/recommend';
+import { useClassCountdown, useOrigin } from '@/lib/store/filters';
 import type { CrowdInfo, MenuItem, Restaurant, Review } from '@/types/models';
 
 export default function RestaurantDetailScreen() {
@@ -31,6 +39,8 @@ export default function RestaurantDetailScreen() {
   const [crowdList, setCrowdList] = useState<CrowdInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [added, setAdded] = useState(false);
+  const { origin, label: originLabel } = useOrigin();
+  const countdown = useClassCountdown();
 
   useEffect(() => {
     if (!id) return; // không có id: màn hình hiển thị "Không tìm thấy quán" (xem bên dưới)
@@ -73,6 +83,18 @@ export default function RestaurantDetailScreen() {
   const slot = getCurrentTimeSlot();
   const currentCrowd =
     crowdList.find((c) => c.time_slot === slot) ?? crowdList[0] ?? null;
+  const trip = estimateTrip(restaurant, origin, crowdList, slot);
+  const verdict = describeTimeVerdict(trip, countdown.minutes);
+
+  async function handleDirections() {
+    if (!restaurant) return;
+    const url = buildDirectionsUrl(restaurant, origin);
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('Không mở được bản đồ', 'Hãy tìm địa chỉ quán trên Google Maps.');
+    }
+  }
 
   async function handleAddToGroup() {
     if (!groupId || !restaurant) return;
@@ -125,6 +147,10 @@ export default function RestaurantDetailScreen() {
           {!restaurant.verified ? <UnverifiedBadge /> : null}
         </View>
 
+        <Pressable style={styles.directionsBtn} onPress={handleDirections}>
+          <Text style={styles.directionsBtnText}>Chỉ đường đi bộ (Google Maps)</Text>
+        </Pressable>
+
         {groupId ? (
           <Pressable
             style={[styles.groupBtn, added && styles.groupBtnDone]}
@@ -136,6 +162,40 @@ export default function RestaurantDetailScreen() {
             </Text>
           </Pressable>
         ) : null}
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Có kịp giờ học không?</Text>
+        {countdown.classTime ? (
+          <Text style={styles.muted}>
+            Vào lớp lúc {countdown.classTime}
+            {countdown.passed ? ' (đã qua giờ này)' : ` · còn ${countdown.minutes} phút`}
+          </Text>
+        ) : countdown.minutes != null ? (
+          <Text style={styles.muted}>Còn {countdown.minutes} phút trước giờ học</Text>
+        ) : null}
+        <TripRow
+          label={`Đi bộ từ ${originLabel}`}
+          value={`~${trip.walkMin} phút (${trip.distanceM}m)`}
+        />
+        <TripRow label="Đi bộ khứ hồi" value={`~${trip.walkRoundTripMin} phút`} />
+        <TripRow
+          label="Chờ món"
+          value={trip.waitMin != null ? `~${trip.waitMin} phút` : 'Chưa xác định'}
+        />
+        <TripRow
+          label="Ăn"
+          value={trip.eatMin != null ? `~${trip.eatMin} phút` : 'Chưa xác định'}
+        />
+        <TripRow
+          label="Tổng cộng"
+          value={trip.totalMin != null ? `~${trip.totalMin} phút` : 'Chưa đủ số liệu'}
+          strong
+        />
+        <VerdictBox verdict={verdict} />
+        <Text style={styles.note}>
+          Thời gian đi bộ ước lượng từ khoảng cách theo đường thẳng × 1.3, tốc độ 80 m/phút.
+        </Text>
       </View>
 
       <View style={styles.section}>
@@ -186,7 +246,42 @@ export default function RestaurantDetailScreen() {
           ))
         )}
       </View>
+
+      <View style={styles.sourceBox}>
+        <Text style={styles.note}>
+          Nguồn dữ liệu: {restaurant.source ?? 'Chưa ghi nguồn'}
+        </Text>
+        <Text style={styles.note}>
+          Cập nhật: {restaurant.updated_at ? restaurant.updated_at.slice(0, 10) : 'Chưa rõ'}
+          {restaurant.verified ? ' · Đã xác minh' : ' · Chưa xác minh tại quán'}
+        </Text>
+      </View>
     </ScrollView>
+  );
+}
+
+function TripRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={styles.tripRow}>
+      <Text style={[styles.tripLabel, strong && styles.tripStrong]}>{label}</Text>
+      <Text style={[styles.tripValue, strong && styles.tripStrong]}>{value}</Text>
+    </View>
+  );
+}
+
+const VERDICT_COLORS: Record<VerdictMessage['tone'], { bg: string; fg: string }> = {
+  ok: { bg: Palette.okBg, fg: Palette.okText },
+  tight: { bg: Palette.tightBg, fg: Palette.tightText },
+  late: { bg: Palette.dangerBg, fg: Palette.dangerText },
+  neutral: { bg: Palette.neutralBg, fg: Palette.neutralText },
+};
+
+function VerdictBox({ verdict }: { verdict: VerdictMessage }) {
+  const colors = VERDICT_COLORS[verdict.tone];
+  return (
+    <View style={[styles.verdict, { backgroundColor: colors.bg }]}>
+      <Text style={[styles.verdictText, { color: colors.fg }]}>{verdict.text}</Text>
+    </View>
   );
 }
 
@@ -235,6 +330,28 @@ const styles = StyleSheet.create({
   groupBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
   groupBtnTextDone: { color: Palette.okText },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: Palette.text },
+  directionsBtn: {
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: Palette.primary,
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  directionsBtnText: { color: Palette.primary, fontWeight: '700', fontSize: 14 },
+  tripRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 2,
+  },
+  tripLabel: { fontSize: 14, color: Palette.textSecondary },
+  tripValue: { fontSize: 14, color: Palette.text, fontWeight: '600' },
+  tripStrong: { fontWeight: '800', color: Palette.text },
+  verdict: { marginTop: 6, padding: 12, borderRadius: 10 },
+  verdictText: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
+  note: { fontSize: 12, color: Palette.textMuted, lineHeight: 17 },
+  sourceBox: { paddingHorizontal: 16, paddingTop: 12, gap: 2 },
   menuRow: {
     flexDirection: 'row',
     gap: 12,
