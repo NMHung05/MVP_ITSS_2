@@ -41,7 +41,7 @@ App điện thoại giúp sinh viên ĐH Bách khoa Hà Nội chọn quán ăn t
    Quét mã QR bằng Expo Go (Android) hoặc Camera (iOS).
 
 ### Kiểm tra đã setup đúng
-- **Tab "Tìm quán":** thấy danh sách khoảng 20 quán quanh ĐHBK. Nếu danh sách trống, xem mục 6.
+- **Tab "Tìm quán":** thấy danh sách khoảng 20 quán quanh ĐHBK. Nếu danh sách trống, xem mục 7 (Lỗi thường gặp).
 - **Tab "Nhóm":** tạo được nhóm và có mã phòng. Thành viên khác nhập mã đó là vào được.
 
 ---
@@ -97,7 +97,8 @@ src/
 └─ types/models.ts
 supabase/
 ├─ migrations/               # SQL: 0001 schema+RLS+RPC, 0002 quyền app, 0003 giá nullable, 0004 quyền seed, 0005 xem trước nhóm từ link mời
-└─ seed.ts                   # Nạp src/data/*.json lên Supabase
+├─ seed.ts                   # Nạp src/data/*.json lên Supabase
+└─ survey.ts                 # Xuất/nhập file CSV khảo sát quán (mục 6)
 __tests__/                   # Unit test
 ```
 
@@ -121,7 +122,31 @@ Project dùng chung **đã được thiết lập xong**. Phần này chỉ cầ
 
 ---
 
-## 6. Lỗi thường gặp
+## 6. Khảo sát quán (Task #4)
+
+Để bổ sung số liệu thật (giá, thời gian phục vụ, thời gian ăn, đánh giá) cho 20 quán:
+
+1. **Xuất file mẫu:**
+   ```powershell
+   npx tsx supabase/survey.ts export khao-sat-quan.csv
+   ```
+2. **Mở bằng Excel hoặc Google Sheets** rồi điền khi đi khảo sát tại quán:
+   - `gia_min`, `gia_max`: giá một suất, ví dụ `35000` hoặc `35k`.
+   - `phut_phuc_vu`: số phút từ lúc gọi món đến lúc có món; `phut_an`: số phút ăn.
+   - `danh_gia` (0–5) và `ghi_chu` (tùy chọn).
+   - Ghi `x` vào cột `da_xac_minh` nếu đã kiểm tra tận nơi.
+   - **Ô để trống thì giữ nguyên giá trị cũ. Không sửa cột `id`. Chỉ ghi số liệu đo hoặc thấy thật.**
+3. **Lưu file dạng CSV, rồi nhập vào dữ liệu:**
+   ```powershell
+   npx tsx supabase/survey.ts import khao-sat-quan.csv 2026-12-13
+   ```
+   - Tham số cuối là ngày khảo sát.
+   - Nếu file có lỗi (ví dụ chữ trong cột số, `gia_min` lớn hơn `gia_max`), script **không ghi gì** mà in danh sách lỗi để sửa.
+4. **Kiểm tra và nạp lên Supabase:** xem lại bằng `git diff src/data/restaurants.json`, rồi chạy `npx tsx --env-file=.env supabase/seed.ts` (người giữ secret key). Cuối cùng commit file `restaurants.json`.
+
+Khi một quán có đủ `phut_phuc_vu` và `phut_an`, app sẽ tính được tổng thời gian "đi + chờ + ăn" và lọc theo số phút còn lại trước giờ học. Trước đó app chỉ hiện thời gian đi bộ khứ hồi.
+
+## 7. Lỗi thường gặp
 
 | Lỗi | Cách xử lý |
 |---|---|
@@ -136,15 +161,15 @@ Hiện tại `npx tsc --noEmit` và `npx expo lint` đều sạch lỗi; nếu t
 
 ---
 
-## 7. Tiến độ (cập nhật 12/12/2026)
+## 8. Tiến độ (cập nhật 12/12/2026)
 
 | Phase | Nội dung | Trạng thái |
 |---|---|---|
 | 0 | Khởi tạo Expo, Supabase, migration, đăng nhập ẩn danh | ✅ Xong |
-| 1 | Dữ liệu quán (Task #4, #14) | 🟡 Có 20 quán thật từ web (`verified=false`). Mới 4 quán có giá; chưa có thời gian phục vụ, ảnh, nhận xét, độ đông. **Cần khảo sát thực tế** |
-| 2 | Gợi ý và lọc (Task #1–#3) | 🟡 Có code và unit test. Cần test trên máy thật với dữ liệu thật |
+| 1 | Dữ liệu quán (Task #4, #14) | 🟡 Có 20 quán thật từ web (`verified=false`). Mới 4 quán có giá; chưa có thời gian phục vụ, ảnh, nhận xét, độ đông. Đã có công cụ khảo sát CSV (mục 6). **Cần đi khảo sát thực tế** |
+| 2 | Gợi ý và lọc (Task #1–#3) | 🟡 Có code và unit test. Khi thiếu dữ liệu chờ món và ăn, app hiện thời gian đi bộ khứ hồi và loại quán mà riêng đi bộ đã trễ giờ học. Cần test trên máy thật |
 | 3 | Chi tiết quán và độ đông (Task #5, #6, #15, #16) | 🟡 Có màn hình, thiếu dữ liệu menu và độ đông |
-| 4 | Nhóm và link mời (Task #7–#9) | 🟡 Đã sửa lỗi không vào được nhóm bằng link mời và lỗi tạo trùng user ẩn danh. Cần test với 3 máy |
+| 4 | Nhóm và link mời (Task #7–#9) | 🟡 Đã sửa lỗi link mời và lỗi tạo trùng user ẩn danh. Link mời mở được trong Expo Go, app nhớ biệt danh. Cần test với 3 máy |
 | 5 | Bình chọn và chốt quán (Task #10–#13) | 🟡 Có thanh tỉ lệ phiếu, xử lý đồng phiếu, hỏi xác nhận trước khi chốt, khóa bình chọn sau khi chốt; logic đếm phiếu có unit test. Cần test luồng đầy đủ trên máy thật |
 | 6 | Tích hợp, build APK, so sánh với Team B (Task #17–#20) | ⬜ Chưa làm |
 

@@ -148,6 +148,7 @@ MVP/
 - `totalMin > minutesUntilClass − 5 phút dự phòng`: loại quán.
 - Thiếu dữ liệu để tính thời gian: **không loại**, gắn trạng thái `timeStatus: 'unknown'` và hiển thị "Chưa xác định".
 - Lọc kết hợp các tiêu chí còn lại: khoảng cách, giá, đánh giá.
+- Thiếu dữ liệu chờ món hoặc ăn: vẫn tính **đi bộ khứ hồi**. Nếu riêng phần này đã vượt `minutesUntilClass − 5` thì chắc chắn trễ, nên loại quán; nếu không, giữ lại với trạng thái `unknown` và hiện "Đi bộ khứ hồi ~X phút".
 - Giá chưa xác định (`null`): **không loại** khỏi bộ lọc ngân sách, nhưng được ít điểm hơn và có lý do "Giá: Chưa xác định".
 
 **Sắp xếp:** điểm phù hợp. Ưu tiên quán đạt giới hạn thời gian, rồi đến ngân sách, đánh giá, khoảng cách.
@@ -173,6 +174,7 @@ MVP/
 - ⬜ Lập `src/data/crowd.json`: khung giờ đông tham khảo, `source`, `updated_at`, `reliable`. Quán không có nguồn tin cậy thì để trống.
 - ✅ `src/data/campus.json`: tọa độ các tòa nhà học.
 - ✅ `supabase/seed.ts`: nạp dữ liệu vào DB bằng `npx tsx --env-file=.env supabase/seed.ts` (upsert, chạy lại an toàn).
+- ✅ `supabase/survey.ts`: xuất file CSV khảo sát; nhập kết quả có kiểm tra hợp lệ, nếu có lỗi thì không ghi gì.
 - **Lưu ý:** không bịa quán hay số liệu. Thông tin chưa có nguồn thì để `null`.
 
 ### Phase 2: Gợi ý và lọc (Task #1, #2, #3) 🟡 Có code, cần test trên máy thật

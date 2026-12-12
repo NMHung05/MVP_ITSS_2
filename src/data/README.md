@@ -10,6 +10,9 @@
 ## `crowd.json`
 - `crowd_info[]`: `restaurant_id`, `time_slot` (vd `"11:30-12:00"`), `level` (`"low" | "medium" | "high"`), `est_wait_min` (nullable), `source`, `reliable` (boolean), `updated_at`
 
+## Khảo sát thực tế
+Dùng `supabase/survey.ts` để xuất file CSV mẫu và nhập kết quả khảo sát (xem mục 6 trong README gốc của repo).
+
 ## Nạp dữ liệu lên Supabase
 ```bash
 SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx supabase/seed.ts
