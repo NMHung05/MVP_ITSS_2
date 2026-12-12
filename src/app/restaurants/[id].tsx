@@ -16,6 +16,7 @@ import { UnverifiedBadge } from '@/components/UnverifiedBadge';
 import { Palette } from '@/constants/palette';
 import { addCandidate } from '@/lib/api/groups';
 import { fetchRestaurantDetail } from '@/lib/api/restaurants';
+import { formatPriceRange } from '@/lib/format';
 import { getCurrentTimeSlot } from '@/lib/recommend';
 import type { CrowdInfo, MenuItem, Restaurant, Review } from '@/types/models';
 
@@ -112,8 +113,7 @@ export default function RestaurantDetailScreen() {
         </View>
         <Text style={styles.address}>{restaurant.address}</Text>
         <Text style={styles.meta}>
-          Giá: {Math.round(restaurant.price_min / 1000)}k–
-          {Math.round(restaurant.price_max / 1000)}k · Phục vụ:{' '}
+          Giá: {formatPriceRange(restaurant.price_min, restaurant.price_max)} · Phục vụ:{' '}
           {restaurant.avg_serve_min != null
             ? `~${restaurant.avg_serve_min}p`
             : 'Chưa xác định'}{' '}

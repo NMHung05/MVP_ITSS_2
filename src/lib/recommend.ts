@@ -67,7 +67,12 @@ export function recommendRestaurants(
       continue;
     }
 
-    if (filters.maxPrice != null && restaurant.price_min > filters.maxPrice) {
+    // Giá chưa xác định (null): không loại, giống cách xử lý thời gian chưa xác định
+    if (
+      filters.maxPrice != null &&
+      restaurant.price_min != null &&
+      restaurant.price_min > filters.maxPrice
+    ) {
       continue;
     }
 
@@ -112,8 +117,10 @@ export function recommendRestaurants(
     else if (timeStatus === 'tight') score += 25;
     else score += 5; // unknown
 
+    const priceKnown = restaurant.price_min != null && restaurant.price_max != null;
     if (filters.maxPrice != null) {
-      if (restaurant.price_max <= filters.maxPrice) score += 20;
+      if (!priceKnown) score += 5;
+      else if ((restaurant.price_max as number) <= filters.maxPrice) score += 20;
       else score += 10;
     }
 
@@ -134,8 +141,10 @@ export function recommendRestaurants(
       reasons.push('Thời gian: Chưa xác định');
     }
 
-    if (filters.maxPrice != null) {
-      if (restaurant.price_max <= filters.maxPrice) {
+    if (!priceKnown) {
+      reasons.push('Giá: Chưa xác định');
+    } else if (filters.maxPrice != null) {
+      if ((restaurant.price_max as number) <= filters.maxPrice) {
         reasons.push('Giá trong ngân sách');
       } else {
         reasons.push('Có món trong ngân sách');

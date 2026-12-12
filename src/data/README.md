@@ -1,7 +1,7 @@
 # Dữ liệu MVP (Task #4 & Task #14)
 
 ## `restaurants.json`
-- `restaurants[]`: `id`, `name`, `image_url`, `address`, `lat`, `lng`, `price_min`, `price_max`, `rating` (nullable), `avg_serve_min` (nullable), `avg_eat_min` (nullable), `verified` (boolean), `source`, `updated_at`
+- `restaurants[]`: `id`, `name`, `image_url`, `address`, `lat`, `lng`, `price_min` (nullable), `price_max` (nullable), `rating` (nullable), `avg_serve_min` (nullable), `avg_eat_min` (nullable), `verified` (boolean), `source`, `updated_at`
 - `menu_items[]`: `id`, `restaurant_id`, `name`, `price`, `description`, `image_url`, `verified`
 - `reviews[]`: `id`, `restaurant_id`, `author`, `rating`, `content`, `source`, `verified`
 

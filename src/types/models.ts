@@ -13,8 +13,8 @@ export interface Restaurant {
   address: string;
   lat: number;
   lng: number;
-  price_min: number;
-  price_max: number;
+  price_min: number | null; // null => "Giá chưa xác định"
+  price_max: number | null;
   rating: number | null;
   avg_serve_min: number | null;
   avg_eat_min: number | null;

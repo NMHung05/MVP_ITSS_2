@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CrowdBadge } from '@/components/CrowdBadge';
 import { UnverifiedBadge } from '@/components/UnverifiedBadge';
 import { Palette } from '@/constants/palette';
+import { formatPriceRange } from '@/lib/format';
 import type { RecommendedRestaurant } from '@/types/models';
 
 interface Props {
@@ -11,12 +12,6 @@ interface Props {
   onPress: () => void;
   onAddToGroup?: () => void;
   addedToGroup?: boolean;
-}
-
-function formatPriceRange(min: number, max: number): string {
-  const minK = Math.round(min / 1000);
-  const maxK = Math.round(max / 1000);
-  return minK === maxK ? `${minK}k` : `${minK}k–${maxK}k`;
 }
 
 export function RestaurantCard({

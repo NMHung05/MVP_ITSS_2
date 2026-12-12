@@ -21,6 +21,7 @@ import {
   joinGroup,
 } from '@/lib/api/groups';
 import { fetchRestaurantsWithCrowd } from '@/lib/api/restaurants';
+import { formatPriceRange } from '@/lib/format';
 import { ensureAnonymousSession, getSupabaseClient } from '@/lib/supabase';
 import type {
   Group,
@@ -344,7 +345,7 @@ export default function GroupRoomScreen() {
                   </Text>
                   {r ? (
                     <Text style={styles.sub}>
-                      {Math.round(r.price_min / 1000)}k–{Math.round(r.price_max / 1000)}k
+                      {formatPriceRange(r.price_min, r.price_max)}
                       {r.rating != null ? ` · ${r.rating.toFixed(1)}★` : ''}
                     </Text>
                   ) : null}

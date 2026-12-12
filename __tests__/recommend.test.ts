@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { formatPriceRange } from '@/lib/format';
 import { estimateWalkMinutes, haversineDistanceM } from '@/lib/geo';
 import { getCurrentTimeSlot, recommendRestaurants } from '@/lib/recommend';
 import type { CrowdInfo, Restaurant } from '@/types/models';
@@ -130,8 +131,32 @@ describe('recommendRestaurants', () => {
     expect(result.map((x) => x.restaurant.id)).toEqual(['match']);
   });
 
+  it('keeps restaurants with unknown price under a budget filter and labels them', () => {
+    const unknownPrice = makeRestaurant({ id: 'unknown', price_min: null, price_max: null });
+    const inBudget = makeRestaurant({ id: 'cheap', price_min: 25000, price_max: 35000 });
+
+    const result = recommendRestaurants([unknownPrice, inBudget], [], {
+      origin: D3_ORIGIN,
+      maxDistanceM: null,
+      maxPrice: 40000,
+      minRating: null,
+      minutesUntilClass: null,
+    });
+
+    expect(result.map((x) => x.restaurant.id)).toEqual(['cheap', 'unknown']);
+    expect(result[1].reasons).toContain('Giá: Chưa xác định');
+  });
+
   it('formats 30-min time slots properly', () => {
     expect(getCurrentTimeSlot(new Date('2026-12-10T11:42:00'))).toBe('11:30-12:00');
     expect(getCurrentTimeSlot(new Date('2026-12-10T12:10:00'))).toBe('12:00-12:30');
+  });
+});
+
+describe('formatPriceRange', () => {
+  it('formats known, single, and unknown prices', () => {
+    expect(formatPriceRange(25000, 65000)).toBe('25k–65k');
+    expect(formatPriceRange(40000, 40000)).toBe('40k');
+    expect(formatPriceRange(null, null)).toBe('Giá chưa xác định');
   });
 });
