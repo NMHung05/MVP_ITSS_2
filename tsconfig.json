@@ -18,9 +18,6 @@
     "expo-env.d.ts"
   ],
   "exclude": [
-    "supabase",
-    "src/components/animated-icon.web.tsx",
-    "src/constants/theme.ts",
-    "src/hooks/use-theme.ts"
+    "supabase"
   ]
 }
