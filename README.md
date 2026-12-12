@@ -26,7 +26,7 @@ Cả team dùng chung **một** Supabase project. Không cần tạo project ri�
 4. Chạy app: `npx expo start -c`, rồi quét QR bằng Expo Go. Nếu điện thoại không cùng wifi với máy tính, thêm `--tunnel`.
 
 ### Database (chỉ người quản lý Supabase project làm)
-- Chạy lần lượt `supabase/migrations/0001_init.sql` và `0002_grants.sql` trong SQL Editor.
+- Chạy lần lượt các file trong `supabase/migrations/` (`0001` → `0004`) trong SQL Editor.
 - Bật **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
 - Seed dữ liệu quán: `npx tsx --env-file=.env supabase/seed.ts`. Lệnh này cần `SUPABASE_SERVICE_ROLE_KEY` trong `.env`.
 
