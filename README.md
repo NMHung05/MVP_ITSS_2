@@ -87,10 +87,13 @@ src/
 │  └─ g/[code].tsx           # Phòng nhóm: thành viên, ứng viên, bình chọn, chốt quán
 ├─ components/               # RestaurantCard, FilterSheet, CrowdBadge, UnverifiedBadge...
 ├─ lib/
-│  ├─ recommend.ts           # Logic lọc và gợi ý (có unit test)
+│  ├─ recommend.ts           # Lọc, gợi ý, sắp xếp, ước lượng thời gian và "có kịp giờ không" (có unit test)
+│  ├─ classTime.ts           # Giờ vào lớp "HH:MM" → số phút còn lại (có unit test)
+│  ├─ search.ts              # Tìm kiếm tiếng Việt không dấu
+│  ├─ directions.ts          # Link chỉ đường đi bộ Google Maps
 │  ├─ votes.ts               # Tổng hợp phiếu, tìm quán dẫn đầu, đồng phiếu (có unit test)
 │  ├─ geo.ts, format.ts      # Tính khoảng cách và thời gian đi bộ; định dạng giá
-│  ├─ store/filters.ts       # Bộ lọc (Zustand, lưu lại khi mở lại app)
+│  ├─ store/filters.ts       # Bộ lọc (Zustand, lưu lại khi mở lại app) + hook useOrigin, useClassCountdown
 │  ├─ supabase.ts            # Supabase client + đăng nhập ẩn danh
 │  └─ api/                   # Truy vấn quán, nhóm, phiếu bầu
 ├─ data/                     # Dữ liệu gốc: restaurants.json, crowd.json, campus.json
@@ -167,10 +170,10 @@ Hiện tại `npx tsc --noEmit` và `npx expo lint` đều sạch lỗi; nếu t
 |---|---|---|
 | 0 | Khởi tạo Expo, Supabase, migration, đăng nhập ẩn danh | ✅ Xong |
 | 1 | Dữ liệu quán (Task #4, #14) | 🟡 Có 20 quán thật từ web (`verified=false`). Mới 4 quán có giá; chưa có thời gian phục vụ, ảnh, nhận xét, độ đông. Đã có công cụ khảo sát CSV (mục 6). **Cần đi khảo sát thực tế** |
-| 2 | Gợi ý và lọc (Task #1–#3) | 🟡 Có code và unit test. Khi thiếu dữ liệu chờ món và ăn, app hiện thời gian đi bộ khứ hồi và loại quán mà riêng đi bộ đã trễ giờ học. Cần test trên máy thật |
-| 3 | Chi tiết quán và độ đông (Task #5, #6, #15, #16) | 🟡 Có màn hình, thiếu dữ liệu menu và độ đông |
+| 2 | Gợi ý và lọc (Task #1–#3) | 🟡 Đủ chức năng, có unit test: lọc theo **giờ vào lớp** (vd 12:30, tự đếm ngược) hoặc số phút còn lại, khoảng cách, giá, đánh giá; tìm kiếm không dấu; sắp xếp (phù hợp / gần / rẻ / đánh giá); dòng tóm tắt số quán kịp giờ; kéo để tải lại. Khi thiếu dữ liệu chờ món và ăn, app hiện thời gian đi bộ khứ hồi và loại quán mà riêng đi bộ đã trễ giờ học. Cần test trên máy thật |
+| 3 | Chi tiết quán và độ đông (Task #5, #6, #15, #16) | 🟡 Có thẻ "Có kịp giờ học không?" (đi bộ, chờ món, ăn, tổng, kết luận), nút chỉ đường Google Maps, nguồn và ngày cập nhật dữ liệu. Thiếu dữ liệu menu và độ đông |
 | 4 | Nhóm và link mời (Task #7–#9) | 🟡 Đã sửa lỗi link mời và lỗi tạo trùng user ẩn danh. Link mời mở được trong Expo Go, app nhớ biệt danh. Cần test với 3 máy |
-| 5 | Bình chọn và chốt quán (Task #10–#13) | 🟡 Có thanh tỉ lệ phiếu, xử lý đồng phiếu, hỏi xác nhận trước khi chốt, khóa bình chọn sau khi chốt; logic đếm phiếu có unit test. Cần test luồng đầy đủ trên máy thật |
+| 5 | Bình chọn và chốt quán (Task #10–#13) | 🟡 Mỗi ứng viên hiện khoảng cách, thời gian và kịp giờ hay không (tính theo bộ lọc của từng người); danh sách gợi ý ở chế độ nhóm đánh dấu quán đã thêm và có nút "Xong, về nhóm"; quán đã chốt có nút chỉ đường. Có thanh tỉ lệ phiếu, xử lý đồng phiếu, hỏi xác nhận trước khi chốt, khóa bình chọn sau khi chốt; logic đếm phiếu có unit test. Cần test luồng đầy đủ trên máy thật |
 | 6 | Tích hợp, build APK, so sánh với Team B (Task #17–#20) | ⬜ Chưa làm |
 
 Danh sách task chi tiết theo người phụ trách nằm trong Google Sheet quản lý tiến độ của môn.

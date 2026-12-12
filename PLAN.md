@@ -177,8 +177,11 @@ MVP/
 - ✅ `supabase/survey.ts`: xuất file CSV khảo sát; nhập kết quả có kiểm tra hợp lệ, nếu có lỗi thì không ghi gì.
 - **Lưu ý:** không bịa quán hay số liệu. Thông tin chưa có nguồn thì để `null`.
 
-### Phase 2: Gợi ý và lọc (Task #1, #2, #3) 🟡 Có code, cần test trên máy thật
-- `src/lib/geo.ts`, `src/lib/recommend.ts` kèm unit test (`__tests__/recommend.test.ts`).
+### Phase 2: Gợi ý và lọc (Task #1, #2, #3) 🟡 Đủ chức năng, cần test trên máy thật
+- ✅ (12/12) Lọc theo **giờ vào lớp** (`src/lib/classTime.ts`): sinh viên nhập "12:30", app tự đếm ngược số phút còn lại; vẫn giữ cách chọn theo số phút. Khi đã qua giờ vào lớp thì báo để chỉnh lại.
+- ✅ (12/12) Tìm kiếm theo tên quán, tên đường, không dấu (`src/lib/search.ts`); sắp xếp: phù hợp nhất / gần nhất / rẻ nhất / đánh giá cao (giá, đánh giá chưa xác định xếp cuối).
+- ✅ (12/12) Dòng tóm tắt "X quán phù hợp · Y quán tính đủ là kịp giờ · Z quán mới tính được đi bộ"; kéo xuống để tải lại.
+- `src/lib/geo.ts`, `src/lib/recommend.ts` kèm unit test (`__tests__/recommend.test.ts`, `__tests__/class-time-search.test.ts`).
 - `src/lib/store/filters.ts`: Zustand + persist.
 - Tab "Tìm quán":
   - Hero nêu rõ mục đích "Chọn quán kịp giờ học".
@@ -189,6 +192,8 @@ MVP/
 - Khi mở danh sách từ phòng nhóm (`?group=CODE`), mỗi thẻ có thêm nút "Thêm vào nhóm".
 
 ### Phase 3: Chi tiết quán + độ đông (Task #5, #15) 🟡 Có màn hình, thiếu dữ liệu menu và độ đông
+- ✅ (12/12) Thẻ "Có kịp giờ học không?": đi bộ một chiều và khứ hồi, chờ món, ăn, tổng, kết luận kịp / sát giờ / không kịp / chưa chắc (khi thiếu số liệu thì nói rõ còn bao nhiêu phút cho chờ món và ăn, không tự bịa số).
+- ✅ (12/12) Nút chỉ đường đi bộ Google Maps (điểm đến theo tên + địa chỉ vì tọa độ trong dữ liệu là ước lượng); hiện nguồn và ngày cập nhật dữ liệu.
 - Màn `restaurants/[id]`:
   - Phần tổng quan.
   - MenuList: tên món, giá, mô tả, ảnh. Khung ảnh cố định tỉ lệ, tránh lỗi cắt ảnh dọc.
@@ -211,6 +216,7 @@ MVP/
 - **Lưu ý:** khi chạy qua Expo Go, deep link có dạng `exp://…/--/g/CODE`. Vì vậy mã phòng nhập tay là phương án chính khi demo.
 
 ### Phase 5: Bình chọn, kết quả, chốt quán (Task #10, #11, #12) 🟡 Đã hoàn thiện giao diện và logic, cần test luồng đầy đủ trên máy thật
+- ✅ (12/12) Ứng viên hiện khoảng cách + thời gian + kịp giờ hay không, tính theo điểm xuất phát và giờ vào lớp của từng người xem. Danh sách gợi ý ở chế độ nhóm đánh dấu quán đã là ứng viên và có nút "Xong, về nhóm". Quán đã chốt có nút chỉ đường.
 - **Thêm ứng viên:** từ danh sách gợi ý (`?group=CODE`) hoặc màn chi tiết. Trùng thì bỏ qua.
 - **Bình chọn:**
   - CandidateList hiện cùng một danh sách cho mọi thành viên, kèm thông tin so sánh: giá, thời gian, độ đông.
