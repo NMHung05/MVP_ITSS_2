@@ -28,11 +28,26 @@ export function getSupabaseClient(): SupabaseClient | null {
   return client;
 }
 
+// Lời gọi đăng nhập đang chạy. _layout và các màn hình cùng gọi ensureAnonymousSession()
+// lúc mở app; nếu mỗi lời gọi tự signInAnonymously() thì máy sẽ có 2 user khác nhau,
+// và người vừa tạo nhóm có thể không còn là thành viên của nhóm đó.
+let pendingSession: Promise<string | null> | null = null;
+
 /**
  * Ensures the device has a stable anonymous Supabase user_id.
  * Returns the user_id if signed in, or null when Supabase is not configured yet.
+ * Concurrent callers share one in-flight sign-in.
  */
-export async function ensureAnonymousSession(): Promise<string | null> {
+export function ensureAnonymousSession(): Promise<string | null> {
+  if (!pendingSession) {
+    pendingSession = signInOnce().finally(() => {
+      pendingSession = null;
+    });
+  }
+  return pendingSession;
+}
+
+async function signInOnce(): Promise<string | null> {
   const supabase = getSupabaseClient();
   if (!supabase) return null;
 

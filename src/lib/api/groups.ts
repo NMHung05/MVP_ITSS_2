@@ -1,5 +1,11 @@
 import { ensureAnonymousSession, getSupabaseClient } from '@/lib/supabase';
-import type { Group, GroupCandidate, GroupMember, Vote } from '@/types/models';
+import type {
+  Group,
+  GroupCandidate,
+  GroupMember,
+  GroupPreview,
+  Vote,
+} from '@/types/models';
 
 function requireClient() {
   const supabase = getSupabaseClient();
@@ -56,8 +62,24 @@ export async function fetchMyGroups(): Promise<Group[]> {
   return (data as Group[]) ?? [];
 }
 
+/**
+ * Thông tin tối thiểu của nhóm cho người có mã phòng nhưng chưa là thành viên
+ * (RLS không cho họ đọc bảng groups). Trả về null nếu mã không tồn tại.
+ */
+export async function fetchGroupPreview(code: string): Promise<GroupPreview | null> {
+  const supabase = requireClient();
+  await ensureAnonymousSession();
+  const { data, error } = await supabase.rpc('get_group_preview', {
+    p_code: code.trim().toUpperCase(),
+  });
+  if (error) throw new Error(error.message);
+  const rows = (data as GroupPreview[] | null) ?? [];
+  return rows[0] ?? null;
+}
+
 export async function fetchGroupRoom(code: string): Promise<{
   group: Group | null;
+  preview: GroupPreview | null;
   members: GroupMember[];
   candidates: GroupCandidate[];
   votes: Vote[];
@@ -71,8 +93,12 @@ export async function fetchGroupRoom(code: string): Promise<{
     .eq('code', code.trim().toUpperCase())
     .maybeSingle();
 
-  if (error || !group) {
-    return { group: null, members: [], candidates: [], votes: [] };
+  if (error) throw new Error(error.message);
+
+  if (!group) {
+    // Không đọc được: hoặc mã sai, hoặc người dùng chưa là thành viên (RLS)
+    const preview = await fetchGroupPreview(code);
+    return { group: null, preview, members: [], candidates: [], votes: [] };
   }
 
   const gid = (group as Group).id;
@@ -85,6 +111,7 @@ export async function fetchGroupRoom(code: string): Promise<{
 
   return {
     group: group as Group,
+    preview: null,
     members: (members as GroupMember[]) ?? [],
     candidates: (candidates as GroupCandidate[]) ?? [],
     votes: (votes as Vote[]) ?? [],

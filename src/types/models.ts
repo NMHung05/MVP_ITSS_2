@@ -82,6 +82,15 @@ export interface Group {
   created_at: string;
 }
 
+/** Kết quả RPC get_group_preview: cho người có mã phòng nhưng chưa là thành viên. */
+export interface GroupPreview {
+  id: string;
+  code: string;
+  name: string;
+  status: 'voting' | 'decided';
+  member_count: number;
+}
+
 export interface GroupMember {
   group_id: string;
   user_id: string;

@@ -23,134 +23,98 @@ import {
 import { fetchRestaurantsWithCrowd } from '@/lib/api/restaurants';
 import { formatPriceRange } from '@/lib/format';
 import { ensureAnonymousSession, getSupabaseClient } from '@/lib/supabase';
+import { tallyVotes } from '@/lib/votes';
 import type {
   Group,
   GroupCandidate,
   GroupMember,
+  GroupPreview,
   Restaurant,
   Vote,
 } from '@/types/models';
+
+interface RoomData {
+  userId: string | null;
+  restaurants: Restaurant[];
+  group: Group | null;
+  preview: GroupPreview | null;
+  members: GroupMember[];
+  candidates: GroupCandidate[];
+  votes: Vote[];
+}
+
+/** Tải toàn bộ dữ liệu phòng. Không set state ở đây để effect chỉ set state trong callback. */
+async function loadRoomData(code: string): Promise<RoomData> {
+  const userId = await ensureAnonymousSession();
+  const [{ restaurants }, room] = await Promise.all([
+    fetchRestaurantsWithCrowd(),
+    fetchGroupRoom(code),
+  ]);
+  return { userId, restaurants, ...room };
+}
 
 export default function GroupRoomScreen() {
   const params = useLocalSearchParams<{ code: string }>();
   const code = typeof params.code === 'string' ? params.code.toUpperCase() : '';
 
-  const [userId, setUserId] = useState<string | null>(null);
-  const [group, setGroup] = useState<Group | null>(null);
-  const [members, setMembers] = useState<GroupMember[]>([]);
-  const [candidates, setCandidates] = useState<GroupCandidate[]>([]);
-  const [votes, setVotes] = useState<Vote[]>([]);
-  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const [data, setData] = useState<RoomData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [nickname, setNickname] = useState('');
   const [joining, setJoining] = useState(false);
 
-  const loadRoom = useCallback(async () => {
-    try {
-      const uid = await ensureAnonymousSession();
-      setUserId(uid);
+  const applyResult = useCallback((promise: Promise<RoomData>) => {
+    return promise
+      .then((next) => {
+        setData(next);
+        setLoadError(null);
+      })
+      .catch((err: unknown) => {
+        setLoadError(err instanceof Error ? err.message : 'Không tải được dữ liệu nhóm.');
+      });
+  }, []);
 
-      const [{ restaurants: restList }, room] = await Promise.all([
-        fetchRestaurantsWithCrowd(),
-        fetchGroupRoom(code),
-      ]);
-      setRestaurants(restList);
-      if (!room.group) {
-        setNotFound(true);
-        setGroup(null);
-      } else {
-        setNotFound(false);
-        setGroup(room.group);
-        setMembers(room.members);
-        setCandidates(room.candidates);
-        setVotes(room.votes);
-      }
-    } catch {
-      setNotFound(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [code]);
+  const refresh = useCallback(
+    () => applyResult(loadRoomData(code)),
+    [applyResult, code],
+  );
 
   useEffect(() => {
-    void loadRoom();
-  }, [loadRoom]);
+    void applyResult(loadRoomData(code));
+  }, [applyResult, code]);
 
-  // Realtime subscription when inside a valid group
+  const group = data?.group ?? null;
+  const groupId = group?.id;
+
+  // Realtime: tải lại khi nhóm, thành viên, ứng viên hoặc phiếu thay đổi
   useEffect(() => {
     const supabase = getSupabaseClient();
-    if (!supabase || !group?.id) return;
+    if (!supabase || !groupId) return;
 
+    const onChange = () => void refresh();
     const channel = supabase
-      .channel(`group-room-${group.id}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'groups', filter: `id=eq.${group.id}` },
-        () => void loadRoom(),
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'group_members', filter: `group_id=eq.${group.id}` },
-        () => void loadRoom(),
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'group_candidates', filter: `group_id=eq.${group.id}` },
-        () => void loadRoom(),
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'votes', filter: `group_id=eq.${group.id}` },
-        () => void loadRoom(),
-      )
+      .channel(`group-room-${groupId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'groups', filter: `id=eq.${groupId}` }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members', filter: `group_id=eq.${groupId}` }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'group_candidates', filter: `group_id=eq.${groupId}` }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'votes', filter: `group_id=eq.${groupId}` }, onChange)
       .subscribe();
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [group?.id, loadRoom]);
+  }, [groupId, refresh]);
 
-  const isMember = useMemo(
-    () => Boolean(userId && members.some((m) => m.user_id === userId)),
-    [userId, members],
-  );
+  const members = useMemo(() => data?.members ?? [], [data]);
+  const candidates = useMemo(() => data?.candidates ?? [], [data]);
+  const votes = useMemo(() => data?.votes ?? [], [data]);
+  const restaurants = useMemo(() => data?.restaurants ?? [], [data]);
+  const userId = data?.userId ?? null;
 
-  const myVote = useMemo(
-    () => votes.find((v) => v.user_id === userId)?.restaurant_id ?? null,
-    [votes, userId],
-  );
-
-  const voteCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const v of votes) {
-      counts[v.restaurant_id] = (counts[v.restaurant_id] ?? 0) + 1;
-    }
-    return counts;
-  }, [votes]);
-
-  const sortedCandidates = useMemo(() => {
-    return [...candidates].sort(
-      (a, b) => (voteCounts[b.restaurant_id] ?? 0) - (voteCounts[a.restaurant_id] ?? 0),
-    );
-  }, [candidates, voteCounts]);
-
-  const maxVotes = useMemo(
-    () =>
-      sortedCandidates.reduce(
-        (max, c) => Math.max(max, voteCounts[c.restaurant_id] ?? 0),
-        0,
-      ),
-    [sortedCandidates, voteCounts],
-  );
-
-  const isTie = useMemo(() => {
-    if (maxVotes === 0) return false;
-    const leaders = sortedCandidates.filter(
-      (c) => (voteCounts[c.restaurant_id] ?? 0) === maxVotes,
-    );
-    return leaders.length > 1;
-  }, [sortedCandidates, voteCounts, maxVotes]);
+  const isMember = Boolean(userId && members.some((m) => m.user_id === userId));
+  const myVote = votes.find((v) => v.user_id === userId)?.restaurant_id ?? null;
+  const tally = useMemo(() => tallyVotes(candidates, votes), [candidates, votes]);
+  const findRestaurant = (id: string) => restaurants.find((r) => r.id === id);
+  const isDecided = group?.status === 'decided';
 
   async function handleJoin() {
     if (!nickname.trim()) {
@@ -160,7 +124,7 @@ export default function GroupRoomScreen() {
     setJoining(true);
     try {
       await joinGroup(code, nickname.trim());
-      await loadRoom();
+      await refresh();
     } catch (err) {
       Alert.alert(
         'Không thể tham gia',
@@ -174,7 +138,7 @@ export default function GroupRoomScreen() {
   async function handleShareInvite() {
     const deepLink = `itssn-teama://g/${code}`;
     await Share.share({
-      message: `Mời bạn vào nhóm ăn trưa "${group?.name ?? ''}"!\nMã phòng: ${code}\nLink mở app: ${deepLink}\n(Nếu chưa có app, hãy mở Expo Go hoặc cài bản APK từ nhóm)`,
+      message: `Mời bạn vào nhóm ăn trưa "${group?.name ?? ''}"!\nMã phòng: ${code}\nLink mở app: ${deepLink}\n(Nếu chưa có app, hãy mở Expo Go hoặc cài bản APK từ nhóm, rồi nhập mã phòng ở tab "Nhóm")`,
     });
   }
 
@@ -184,10 +148,10 @@ export default function GroupRoomScreen() {
   }
 
   async function handleVote(restaurantId: string) {
-    if (!group) return;
+    if (!group || isDecided) return;
     try {
       await castVote(group.id, restaurantId);
-      await loadRoom();
+      await refresh();
     } catch (err) {
       Alert.alert(
         'Lỗi bình chọn',
@@ -196,11 +160,11 @@ export default function GroupRoomScreen() {
     }
   }
 
-  async function handleConfirm(restaurantId: string) {
+  async function doConfirm(restaurantId: string) {
     if (!group) return;
     try {
       await confirmChoice(group.id, restaurantId);
-      await loadRoom();
+      await refresh();
     } catch (err) {
       Alert.alert(
         'Không thể chốt quán',
@@ -209,7 +173,26 @@ export default function GroupRoomScreen() {
     }
   }
 
-  if (loading) {
+  // Chốt quán là quyết định chung của nhóm: luôn hỏi lại, và cảnh báo nếu quán chưa dẫn đầu
+  function handleConfirm(restaurantId: string) {
+    const name = findRestaurant(restaurantId)?.name ?? restaurantId;
+    const count = tally.ranked.find((r) => r.restaurant_id === restaurantId)?.count ?? 0;
+    const isLeader = tally.leaders.includes(restaurantId);
+    let message = `Cả nhóm sẽ thấy "${name}" là quán đã chốt (${count} phiếu).`;
+    if (tally.totalVotes === 0) {
+      message = `Chưa có ai bình chọn. Vẫn chốt "${name}"?`;
+    } else if (!isLeader) {
+      message = `"${name}" chưa dẫn đầu (${count}/${tally.maxVotes} phiếu). Nhóm đã thống nhất chọn quán này?`;
+    } else if (tally.isTie) {
+      message = `"${name}" đang đồng phiếu với quán khác (${count} phiếu). Nhóm đã thống nhất chọn quán này?`;
+    }
+    Alert.alert('Chốt quán cho cả nhóm?', message, [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Chốt quán', onPress: () => void doConfirm(restaurantId) },
+    ]);
+  }
+
+  if (!data && !loadError) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={Palette.primary} />
@@ -217,7 +200,20 @@ export default function GroupRoomScreen() {
     );
   }
 
-  if (notFound) {
+  if (loadError && !data) {
+    return (
+      <View style={styles.pad}>
+        <EmptyState
+          title="Không tải được phòng nhóm"
+          description={`Kiểm tra kết nối mạng rồi thử lại. (${loadError})`}
+          actionLabel="Thử lại"
+          onAction={() => void refresh()}
+        />
+      </View>
+    );
+  }
+
+  if (!group && !data?.preview) {
     return (
       <View style={styles.pad}>
         <EmptyState
@@ -230,11 +226,19 @@ export default function GroupRoomScreen() {
     );
   }
 
-  if (!isMember) {
+  if (!group || !isMember) {
+    const preview = data?.preview;
     return (
       <View style={styles.pad}>
         <View style={styles.card}>
-          <Text style={styles.title}>Tham gia nhóm ({code})</Text>
+          <Text style={styles.title}>{preview?.name ?? group?.name ?? 'Nhóm ăn trưa'}</Text>
+          <Text style={styles.sub}>
+            Mã phòng: {code}
+            {preview ? ` · ${preview.member_count} thành viên` : ''}
+          </Text>
+          {preview?.status === 'decided' ? (
+            <Text style={styles.tieText}>Nhóm này đã chốt quán. Bạn vẫn có thể vào xem.</Text>
+          ) : null}
           <Text style={styles.sub}>
             Nhập biệt danh để vào phòng và cùng bình chọn quán ăn trưa.
           </Text>
@@ -259,13 +263,13 @@ export default function GroupRoomScreen() {
     );
   }
 
-  const decidedRestaurant = group?.decided_restaurant_id
-    ? restaurants.find((r) => r.id === group.decided_restaurant_id)
+  const decidedRestaurant = group.decided_restaurant_id
+    ? findRestaurant(group.decided_restaurant_id)
     : null;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {group?.status === 'decided' ? (
+      {isDecided ? (
         <View style={styles.decidedBanner}>
           <Text style={styles.decidedTitle}>
             Đã chốt: {decidedRestaurant?.name ?? group.decided_restaurant_id}
@@ -273,11 +277,24 @@ export default function GroupRoomScreen() {
           {decidedRestaurant?.address ? (
             <Text style={styles.decidedSub}>{decidedRestaurant.address}</Text>
           ) : null}
+          {group.decided_restaurant_id ? (
+            <Pressable
+              style={styles.decidedBtn}
+              onPress={() =>
+                router.push({
+                  pathname: '/restaurants/[id]',
+                  params: { id: group.decided_restaurant_id as string },
+                })
+              }
+            >
+              <Text style={styles.decidedBtnText}>Xem chi tiết quán</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
       <View style={styles.card}>
-        <Text style={styles.title}>{group?.name}</Text>
+        <Text style={styles.title}>{group.name}</Text>
         <Text style={styles.sub}>Mã phòng: {code}</Text>
         <View style={styles.rowBtns}>
           <Pressable style={styles.primaryBtnFlex} onPress={handleShareInvite}>
@@ -294,7 +311,10 @@ export default function GroupRoomScreen() {
         <View style={styles.memberWrap}>
           {members.map((m) => (
             <View key={m.user_id} style={styles.memberPill}>
-              <Text style={styles.memberText}>{m.nickname}</Text>
+              <Text style={styles.memberText}>
+                {m.nickname}
+                {m.user_id === userId ? ' (bạn)' : ''}
+              </Text>
             </View>
           ))}
         </View>
@@ -303,45 +323,61 @@ export default function GroupRoomScreen() {
       <View style={styles.card}>
         <View style={styles.rowBetween}>
           <Text style={styles.sectionTitle}>
-            Ứng viên bình chọn ({sortedCandidates.length})
+            {isDecided ? 'Kết quả bình chọn' : 'Ứng viên bình chọn'} ({tally.ranked.length})
           </Text>
-          <Pressable
-            onPress={() =>
-              router.push({
-                pathname: '/(tabs)',
-                params: { group: code, groupId: group?.id },
-              })
-            }
-          >
-            <Text style={styles.linkText}>+ Thêm quán</Text>
-          </Pressable>
+          {!isDecided ? (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)',
+                  params: { group: code, groupId: group.id },
+                })
+              }
+            >
+              <Text style={styles.linkText}>+ Thêm quán</Text>
+            </Pressable>
+          ) : null}
         </View>
 
-        {votes.length === 0 && sortedCandidates.length > 0 ? (
+        {tally.ranked.length > 0 ? (
+          <Text style={styles.sub}>
+            {tally.totalVotes}/{members.length} thành viên đã bình chọn
+            {myVote ? '' : isDecided ? '' : ' · Bạn chưa bình chọn'}
+          </Text>
+        ) : null}
+
+        {!isDecided && tally.totalVotes === 0 && tally.ranked.length > 0 ? (
           <Text style={styles.sub}>Chưa có phiếu bầu nào. Hãy chọn quán bạn thích!</Text>
         ) : null}
 
-        {isTie ? (
+        {!isDecided && tally.isTie ? (
           <Text style={styles.tieText}>
-            Đang đồng phiếu ({maxVotes} phiếu). Nhóm có thể bình chọn thêm hoặc xác nhận quán.
+            Đang đồng phiếu ({tally.maxVotes} phiếu). App không tự chốt: nhóm có thể bình chọn thêm hoặc thống nhất rồi xác nhận quán.
           </Text>
         ) : null}
 
-        {sortedCandidates.length === 0 ? (
+        {tally.ranked.length === 0 ? (
           <Text style={styles.sub}>
             Chưa có quán ứng viên. Bấm &quot;+ Thêm quán&quot; để chọn từ danh sách gợi ý.
           </Text>
         ) : (
-          sortedCandidates.map((c) => {
-            const r = restaurants.find((item) => item.id === c.restaurant_id);
-            const count = voteCounts[c.restaurant_id] ?? 0;
-            const votedByMe = myVote === c.restaurant_id;
+          tally.ranked.map(({ restaurant_id, count }) => {
+            const r = findRestaurant(restaurant_id);
+            const votedByMe = myVote === restaurant_id;
+            const share = tally.totalVotes > 0 ? count / tally.totalVotes : 0;
+            const isChosen = isDecided && group.decided_restaurant_id === restaurant_id;
 
             return (
-              <View key={c.restaurant_id} style={styles.candidateRow}>
-                <View style={styles.candidateInfo}>
+              <View key={restaurant_id} style={styles.candidateRow}>
+                <Pressable
+                  style={styles.candidateInfo}
+                  onPress={() =>
+                    router.push({ pathname: '/restaurants/[id]', params: { id: restaurant_id } })
+                  }
+                >
                   <Text style={styles.candidateName}>
-                    {r?.name ?? c.restaurant_id}
+                    {isChosen ? '✓ ' : ''}
+                    {r?.name ?? restaurant_id}
                   </Text>
                   {r ? (
                     <Text style={styles.sub}>
@@ -349,33 +385,32 @@ export default function GroupRoomScreen() {
                       {r.rating != null ? ` · ${r.rating.toFixed(1)}★` : ''}
                     </Text>
                   ) : null}
-                  <Text style={styles.voteCount}>{count} phiếu</Text>
-                </View>
+                  <View style={styles.barTrack}>
+                    <View style={[styles.barFill, { width: `${Math.round(share * 100)}%` }]} />
+                  </View>
+                  <Text style={styles.voteCount}>
+                    {count} phiếu{votedByMe ? ' · bạn đã chọn' : ''}
+                  </Text>
+                </Pressable>
 
-                <View style={styles.candidateActions}>
-                  <Pressable
-                    style={[
-                      styles.voteBtn,
-                      votedByMe && styles.voteBtnActive,
-                    ]}
-                    onPress={() => handleVote(c.restaurant_id)}
-                  >
-                    <Text
-                      style={[
-                        styles.voteBtnText,
-                        votedByMe && styles.voteBtnTextActive,
-                      ]}
+                {!isDecided ? (
+                  <View style={styles.candidateActions}>
+                    <Pressable
+                      style={[styles.voteBtn, votedByMe && styles.voteBtnActive]}
+                      onPress={() => handleVote(restaurant_id)}
                     >
-                      {votedByMe ? 'Đã chọn' : 'Bình chọn'}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.confirmBtn}
-                    onPress={() => handleConfirm(c.restaurant_id)}
-                  >
-                    <Text style={styles.confirmBtnText}>Xác nhận quán</Text>
-                  </Pressable>
-                </View>
+                      <Text style={[styles.voteBtnText, votedByMe && styles.voteBtnTextActive]}>
+                        {votedByMe ? 'Đã chọn' : 'Bình chọn'}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      style={styles.confirmBtn}
+                      onPress={() => handleConfirm(restaurant_id)}
+                    >
+                      <Text style={styles.confirmBtnText}>Xác nhận quán</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
             );
           })
@@ -399,6 +434,15 @@ const styles = StyleSheet.create({
   },
   decidedTitle: { fontSize: 17, fontWeight: '800', color: Palette.okText },
   decidedSub: { fontSize: 13, color: Palette.okText, marginTop: 4 },
+  decidedBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 10,
+    backgroundColor: Palette.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  decidedBtnText: { fontSize: 13, fontWeight: '700', color: Palette.okText },
   card: {
     backgroundColor: Palette.surface,
     borderRadius: 14,
@@ -473,6 +517,14 @@ const styles = StyleSheet.create({
   candidateInfo: { gap: 2 },
   candidateName: { fontSize: 15, fontWeight: '700', color: Palette.text },
   voteCount: { fontSize: 13, fontWeight: '700', color: Palette.primary },
+  barTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Palette.surfaceAlt,
+    overflow: 'hidden',
+    marginTop: 4,
+  },
+  barFill: { height: 6, borderRadius: 3, backgroundColor: Palette.primary },
   candidateActions: { flexDirection: 'row', gap: 8 },
   voteBtn: {
     flex: 1,

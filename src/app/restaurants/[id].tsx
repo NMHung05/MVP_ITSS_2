@@ -33,10 +33,7 @@ export default function RestaurantDetailScreen() {
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      return;
-    }
+    if (!id) return; // không có id: màn hình hiển thị "Không tìm thấy quán" (xem bên dưới)
     let active = true;
     fetchRestaurantDetail(id)
       .then((res) => {
@@ -54,7 +51,7 @@ export default function RestaurantDetailScreen() {
     };
   }, [id]);
 
-  if (loading) {
+  if (loading && id) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={Palette.primary} />
